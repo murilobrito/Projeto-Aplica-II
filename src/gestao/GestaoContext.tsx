@@ -110,19 +110,9 @@ export function GestaoProvider({ children }: { children: ReactNode }) {
       if (data.role === 'catador' && data.deviceId) apiDispositivos().then(setDevices).catch(() => {})
       salvo()
       return criado
-    } catch {
-      // backend fora: cria localmente para a demo não travar
-      const criado: CoopUser = {
-        id: nextUserId(users, data.role),
-        name: data.name.trim(),
-        role: data.role,
-        email: data.email?.trim() || undefined,
-        phone: data.phone.trim(),
-        active: true,
-      }
-      setUsers((prev) => [criado, ...prev])
-      if (data.role === 'catador' && data.deviceId) assignDevice(data.deviceId, criado.id)
-      return criado
+    } catch (e) {
+      falhou()
+      throw e
     }
   }
 

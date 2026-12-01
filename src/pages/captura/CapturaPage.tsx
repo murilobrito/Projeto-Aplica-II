@@ -6,7 +6,7 @@ import { COOP_NAME } from '../../lib/config'
 import { MATERIALS, type MaterialId } from '../../lib/materials'
 import { useCamera } from '../../lib/useCamera'
 import { apiClassificar, apiCorrecao } from '../../lib/api'
-import { CAPTURE_WAIT_MS, CONFIRM_MS, fakeClassify, type Detection } from '../../mocks/captura'
+import { CAPTURE_WAIT_MS, CONFIRM_MS, type Detection } from '../../mocks/captura'
 import { TurnoPanel, type ItemTurno } from './TurnoPanel'
 
 const FOTO_VAZIA = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' })
@@ -15,7 +15,7 @@ const ORDEM: MaterialId[] = ['plastico', 'papel', 'metal', 'vidro', 'organico', 
 // Guarda o turno ao trocar de tela (Histórico, Perfil...) sem perder a contagem
 const turnoGuardado: { dono: string; itens: ItemTurno[] } = { dono: '', itens: [] }
 
-type Step = 'espera' | 'resultado' | 'naoid' | 'correcao' | 'confirmacao'
+type Step = 'espera' | 'resultado' | 'naoid' | 'erro' | 'correcao' | 'confirmacao'
 
 export function CapturaPage({ embedded = false }: { embedded?: boolean }) {
   const { user } = useAuth()
@@ -51,7 +51,8 @@ export function CapturaPage({ embedded = false }: { embedded?: boolean }) {
       try {
         result = await apiClassificar(foto ?? FOTO_VAZIA)
       } catch {
-        result = fakeClassify(lastMaterial.current)
+        setStep('erro')
+        return
       }
       if (result.detectado === false) {
         setStep('naoid')
@@ -183,6 +184,16 @@ export function CapturaPage({ embedded = false }: { embedded?: boolean }) {
             <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 bg-gradient-to-t from-black/80 to-transparent p-6 pt-16 text-center text-white">
               <p className="text-lg font-extrabold">Não reconheci o item</p>
               <p className="text-sm text-white/80">Aproxime o item e tente de novo.</p>
+              <button onClick={() => setStep('espera')} className="rounded-full bg-white px-6 py-3 text-sm font-extrabold text-ink active:opacity-90">
+                Tentar de novo
+              </button>
+            </div>
+          )}
+
+          {step === 'erro' && (
+            <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 bg-gradient-to-t from-black/80 to-transparent p-6 pt-16 text-center text-white">
+              <p className="text-lg font-extrabold">Não foi possível classificar</p>
+              <p className="text-sm text-white/80">Verifique a conexão com o servidor e tente de novo.</p>
               <button onClick={() => setStep('espera')} className="rounded-full bg-white px-6 py-3 text-sm font-extrabold text-ink active:opacity-90">
                 Tentar de novo
               </button>

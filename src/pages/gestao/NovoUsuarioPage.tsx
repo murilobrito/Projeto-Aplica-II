@@ -29,8 +29,12 @@ export function NovoUsuarioPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    await addUser({ name, role, email, phone, deviceId: deviceId ? Number(deviceId) : null })
-    navigate('/gestao/usuarios')
+    try {
+      await addUser({ name, role, email, phone, deviceId: deviceId ? Number(deviceId) : null })
+      navigate('/gestao/usuarios')
+    } catch {
+      // backend fora: o aviso de erro aparece pelo GestaoContext e o formulário fica
+    }
   }
 
   const firstName = name.trim().split(/\s+/)[0] || 'O usuário'

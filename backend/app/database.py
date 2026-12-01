@@ -74,6 +74,20 @@ def migrar() -> None:
                     )
                 )
 
+        # No Postgres, tabelas semeadas com IDs explícitos (ex.: dispositivo) deixam a
+        # sequência de auto-incremento defasada, e o próximo cadastro colide no id. Isto
+        # realinha a sequência ao maior id de cada tabela (no SQLite não é necessário).
+        if engine.dialect.name == "postgresql":
+            for tabela in ("cooperativa", "dispositivo", "grupo", "coleta", "correcao"):
+                con.execute(
+                    text(
+                        f"SELECT setval(pg_get_serial_sequence('{tabela}', 'id'), "
+                        f"COALESCE((SELECT MAX(id) FROM {tabela}), 1), "
+                        f"(SELECT MAX(id) FROM {tabela}) IS NOT NULL)"
+                    )
+                )
+
+
 def get_session() -> Iterator[Session]:
     with Session(engine) as session:
         yield session
