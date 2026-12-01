@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Plus, Battery, Wifi, UserPlus } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
 import { can } from '../../auth/permissions'
@@ -6,27 +6,64 @@ import { Avatar } from '../../components/Avatar'
 import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
+import { Input } from '../../components/Input'
 import { useGestao } from '../../gestao/GestaoContext'
 import type { Device } from '../../mocks/gestao'
 import { AssignCatadorSheet } from './VinculoSheets'
 
 export function GestaoDispositivosPage() {
   const { user } = useAuth()
-  const { devices, users } = useGestao()
+  const { devices, users, addDevice } = useGestao()
   const [assigning, setAssigning] = useState<Device | null>(null)
+  const [novo, setNovo] = useState(false)
+  const [nome, setNome] = useState('')
+  const [local, setLocal] = useState('')
+  const [salvando, setSalvando] = useState(false)
   if (!user) return null
+
+  async function criar(e: FormEvent) {
+    e.preventDefault()
+    setSalvando(true)
+    try {
+      await addDevice(nome, local)
+      setNome('')
+      setLocal('')
+      setNovo(false)
+    } catch {
+      // o aviso de erro aparece pelo GestaoContext
+    } finally {
+      setSalvando(false)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-extrabold text-ink">Dispositivos Coletando</h1>
 
       {/* Só o gerente adiciona dispositivos */}
-      {can(user.role, 'dispositivos:gerenciar') && (
-        <Button fullWidth className="flex items-center justify-center gap-2">
-          <Plus size={18} />
-          Novo Dispositivo
-        </Button>
-      )}
+      {can(user.role, 'dispositivos:gerenciar') &&
+        (novo ? (
+          <Card>
+            <form onSubmit={criar} className="flex flex-col gap-3">
+              <h2 className="font-extrabold text-ink">Novo dispositivo</h2>
+              <Input label="Nome" name="nome" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Lixeira Inteligente #05" required />
+              <Input label="Localização" name="local" value={local} onChange={(e) => setLocal(e.target.value)} placeholder="Galpão Principal - Setor B" required />
+              <div className="flex gap-3">
+                <Button type="button" variant="secondary" fullWidth onClick={() => setNovo(false)}>
+                  Cancelar
+                </Button>
+                <Button type="submit" fullWidth disabled={salvando}>
+                  {salvando ? 'Salvando...' : 'Adicionar'}
+                </Button>
+              </div>
+            </form>
+          </Card>
+        ) : (
+          <Button fullWidth className="flex items-center justify-center gap-2" onClick={() => setNovo(true)}>
+            <Plus size={18} />
+            Novo Dispositivo
+          </Button>
+        ))}
 
       <ul className="grid gap-3 lg:grid-cols-2">
         {devices.map((d) => {

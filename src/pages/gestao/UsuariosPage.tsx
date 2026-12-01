@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { Plus } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
@@ -7,12 +8,23 @@ import { Avatar } from '../../components/Avatar'
 import { Badge } from '../../components/Badge'
 import { Card } from '../../components/Card'
 import { useGestao } from '../../gestao/GestaoContext'
+import { apiRedefinirSenha } from '../../lib/api'
 import { deviceShort } from '../../mocks/gestao'
 
 export function UsuariosPage() {
   const { user } = useAuth()
   const { users, devices, setUserActive } = useGestao()
+  const [reset, setReset] = useState<{ nome: string; senha: string } | null>(null)
   if (!user) return null
+
+  async function redefinir(id: string, nome: string) {
+    try {
+      const r = await apiRedefinirSenha(id)
+      setReset({ nome, senha: r.senha })
+    } catch {
+      setReset(null)
+    }
+  }
 
   // Gerente vê todo mundo; coordenador só gerencia catadores
   const isGerente = can(user.role, 'usuarios:criar-gerente')
@@ -29,6 +41,16 @@ export function UsuariosPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-extrabold text-ink">{isGerente ? 'Usuários da Cooperativa' : 'Catadores'}</h1>
+
+      {reset && (
+        <div className="rounded-xl bg-brand-light p-3 text-sm text-ink">
+          Senha provisória de <span className="font-extrabold">{reset.nome}</span>:{' '}
+          <span className="font-extrabold">{reset.senha}</span>. Repasse e peça para a pessoa trocar no primeiro acesso.
+          <button onClick={() => setReset(null)} className="ml-2 font-bold text-brand underline">
+            ok
+          </button>
+        </div>
+      )}
 
       <Link
         to="/gestao/usuarios/novo"
@@ -75,6 +97,11 @@ export function UsuariosPage() {
                       className={u.active ? 'text-danger' : 'text-brand'}
                     >
                       {u.active ? 'Inativar' : 'Reativar'}
+                    </button>
+                  )}
+                  {u.id !== user.loginId && u.role !== 'admin' && (
+                    <button onClick={() => redefinir(u.id, u.name)} className="text-ink-muted">
+                      Redefinir senha
                     </button>
                   )}
                 </div>

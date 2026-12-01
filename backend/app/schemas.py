@@ -88,3 +88,20 @@ class NovaCoopIn(BaseModel):
     cnpj: str
     endereco: str
     gerente: GerenteIn  # toda cooperativa nasce com o seu primeiro gerente
+
+
+class PerfilPatch(BaseModel):
+    name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+
+
+class TrocarSenhaIn(BaseModel):
+    senha_atual: str
+    nova_senha: str
+
+
+class NovoDispositivoIn(BaseModel):
+    name: str
+    location: str
+    cooperativa_id: int | None = None  # só o admin informa; o gerente usa a própria

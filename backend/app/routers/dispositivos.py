@@ -4,7 +4,7 @@ from sqlmodel import Session, select
 from app.database import get_session
 from app.deps import coop_do_escopo, exige_papel, usuario_atual
 from app.models import Cooperativa, Dispositivo, Usuario
-from app.schemas import VinculoIn
+from app.schemas import NovoDispositivoIn, VinculoIn
 
 router = APIRouter(prefix="/dispositivos", tags=["dispositivos"])
 
@@ -40,6 +40,29 @@ def listar_dispositivos(
     atual: Usuario = Depends(usuario_atual),
 ):
     return _listar(session, coop_do_escopo(atual, cooperativa_id))
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+def criar_dispositivo(
+    dados: NovoDispositivoIn,
+    session: Session = Depends(get_session),
+    atual: Usuario = Depends(exige_papel("admin", "gerente")),
+):
+    """Cria uma lixeira na cooperativa. O gerente cria na própria; o admin informa qual."""
+    if atual.role == "admin":
+        if dados.cooperativa_id is None or session.get(Cooperativa, dados.cooperativa_id) is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Informe a cooperativa")
+        coop = dados.cooperativa_id
+    else:
+        coop = coop_do_escopo(atual)
+    nome, local = dados.name.strip(), dados.location.strip()
+    if not nome or not local:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Informe nome e localização")
+
+    novo = Dispositivo(name=nome, location=local, active=True, cooperativa_id=coop, last_activity="Agora")
+    session.add(novo)
+    session.commit()
+    return _listar(session, coop)
 
 
 @router.patch("/{device_id}/vinculo")

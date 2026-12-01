@@ -7,6 +7,7 @@ import {
   apiAtualizarUsuario,
   apiCategorias,
   apiCooperativa,
+  apiCriarDispositivo,
   apiCriarUsuario,
   apiDispositivos,
   apiUsuarios,
@@ -26,6 +27,7 @@ type GestaoState = {
   coop: Coop
   aviso: Aviso | null
   assignDevice: (deviceId: number, catadorId: string | null) => void
+  addDevice: (name: string, location: string) => Promise<void>
   addUser: (data: NewUser) => Promise<CoopUser>
   setUserActive: (id: string, active: boolean) => void
   updateItem: (categoryId: string, itemId: string, patch: Partial<Pick<Item, 'price' | 'minConfidence' | 'active'>>) => void
@@ -82,6 +84,17 @@ export function GestaoProvider({ children }: { children: ReactNode }) {
         salvo()
       })
       .catch(falhou)
+  }
+
+  async function addDevice(name: string, location: string): Promise<void> {
+    try {
+      const lista = await apiCriarDispositivo({ name, location })
+      setDevices(lista)
+      salvo()
+    } catch (e) {
+      falhou()
+      throw e
+    }
   }
 
   async function addUser(data: NewUser): Promise<CoopUser> {
@@ -147,7 +160,7 @@ export function GestaoProvider({ children }: { children: ReactNode }) {
 
   return (
     <GestaoContext.Provider
-      value={{ devices, users, categories, coop, aviso, assignDevice, addUser, setUserActive, updateItem, setBasePrice, updateCoop }}
+      value={{ devices, users, categories, coop, aviso, assignDevice, addDevice, addUser, setUserActive, updateItem, setBasePrice, updateCoop }}
     >
       {children}
     </GestaoContext.Provider>

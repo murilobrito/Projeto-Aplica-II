@@ -1,3 +1,5 @@
+import secrets
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import Session, select
 
@@ -171,6 +173,30 @@ def atualizar_usuario(
     session.commit()
     session.refresh(usuario)
     return para_front(usuario)
+
+
+@router.post("/usuarios/{login_id}/redefinir-senha")
+def redefinir_senha(
+    login_id: str,
+    session: Session = Depends(get_session),
+    atual: Usuario = Depends(exige_papel("admin", "gerente", "coordenador")),
+):
+    """Gera uma senha provisória para quem esqueceu a sua. Quem gerencia o usuário
+    redefine e repassa a senha; o usuário troca depois em 'Alterar senha'."""
+    usuario = session.get(Usuario, login_id)
+    if usuario is None or (
+        atual.role != "admin"
+        and (usuario.role == "admin" or usuario.cooperativa_id != atual.cooperativa_id)
+    ):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Usuário não encontrado")
+    if atual.role == "coordenador" and usuario.role != "catador":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Seu perfil não pode redefinir esse usuário")
+
+    provisoria = secrets.token_urlsafe(6)[:8]
+    usuario.senha_hash = hash_senha(provisoria)
+    session.add(usuario)
+    session.commit()
+    return {"ok": True, "senha": provisoria}
 
 
 @router.get("/catadores")

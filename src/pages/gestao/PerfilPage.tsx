@@ -9,10 +9,11 @@ import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Input } from '../../components/Input'
 import { useGestao } from '../../gestao/GestaoContext'
+import { apiTrocarSenha } from '../../lib/api'
 import { COOP_USERS } from '../../mocks/gestao'
 
 export function GestaoPerfilPage() {
-  const { user, logout } = useAuth()
+  const { user, logout, atualizarPerfil } = useAuth()
   const { coop, updateCoop } = useGestao()
   const me = COOP_USERS.find((u) => u.id === user?.loginId)
 
@@ -24,6 +25,7 @@ export function GestaoPerfilPage() {
   const [cnpj, setCnpj] = useState(coop.cnpj)
   const [endereco, setEndereco] = useState(coop.endereco)
   const [showPassword, setShowPassword] = useState(false)
+  const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [message, setMessage] = useState<{ type: 'ok' | 'error'; text: string } | null>(null)
 
@@ -37,21 +39,32 @@ export function GestaoPerfilPage() {
   if (!user) return null
   const canEditCoop = can(user.role, 'cooperativa:editar')
 
-  function saveData(e: FormEvent) {
+  async function saveData(e: FormEvent) {
     e.preventDefault()
-    if (canEditCoop) updateCoop({ razao, cnpj, endereco })
-    setMessage({ type: 'ok', text: 'Dados salvos com sucesso!' })
+    try {
+      await atualizarPerfil({ name, email, phone })
+      if (canEditCoop) updateCoop({ razao, cnpj, endereco })
+      setMessage({ type: 'ok', text: 'Dados salvos com sucesso!' })
+    } catch (err) {
+      setMessage({ type: 'error', text: err instanceof Error ? err.message : 'Não foi possível salvar' })
+    }
   }
 
-  function savePassword(e: FormEvent) {
+  async function savePassword(e: FormEvent) {
     e.preventDefault()
     if (newPassword.length < 6) {
       setMessage({ type: 'error', text: 'A nova senha precisa ter pelo menos 6 caracteres' })
       return
     }
-    setNewPassword('')
-    setShowPassword(false)
-    setMessage({ type: 'ok', text: 'Senha alterada com sucesso!' })
+    try {
+      await apiTrocarSenha(currentPassword, newPassword)
+      setCurrentPassword('')
+      setNewPassword('')
+      setShowPassword(false)
+      setMessage({ type: 'ok', text: 'Senha alterada com sucesso!' })
+    } catch (err) {
+      setMessage({ type: 'error', text: err instanceof Error ? err.message : 'Não foi possível alterar a senha' })
+    }
   }
 
   return (
@@ -101,6 +114,7 @@ export function GestaoPerfilPage() {
       </button>
       {showPassword && (
         <form onSubmit={savePassword} className="flex flex-col gap-3">
+          <Input label="Senha atual" name="currentPassword" type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
           <Input label="Nova senha" name="newPassword" type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
           <Button type="submit" fullWidth>
             Salvar Senha

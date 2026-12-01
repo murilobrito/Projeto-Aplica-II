@@ -7,6 +7,7 @@ import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Input } from '../../components/Input'
+import { apiTrocarSenha } from '../../lib/api'
 import { AFFILIATION } from '../../mocks/catador'
 
 export function PerfilPage() {
@@ -17,16 +18,20 @@ export function PerfilPage() {
 
   if (!user) return null
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (newPassword.length < 6) {
       setMessage({ type: 'error', text: 'A nova senha precisa ter pelo menos 6 caracteres' })
       return
     }
-    // Aqui, no futuro: chamar a API para trocar a senha
-    setMessage({ type: 'ok', text: 'Senha alterada com sucesso!' })
-    setCurrentPassword('')
-    setNewPassword('')
+    try {
+      await apiTrocarSenha(currentPassword, newPassword)
+      setMessage({ type: 'ok', text: 'Senha alterada com sucesso!' })
+      setCurrentPassword('')
+      setNewPassword('')
+    } catch (err) {
+      setMessage({ type: 'error', text: err instanceof Error ? err.message : 'Não foi possível alterar a senha' })
+    }
   }
 
   return (

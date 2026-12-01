@@ -16,6 +16,7 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [showHelp, setShowHelp] = useState(false)
 
   // Já está logado? Vai direto para a área dele.
   if (user) return <Navigate to={homeOf(user.role)} replace />
@@ -88,9 +89,16 @@ export function LoginPage() {
         </form>
       </Card>
 
-      <button type="button" className="text-sm font-bold text-brand underline">
+      <button type="button" onClick={() => setShowHelp((v) => !v)} className="text-sm font-bold text-brand underline">
         Esqueci minha senha
       </button>
+      {showHelp && (
+        <p className="rounded-xl bg-brand-light p-3 text-xs text-ink">
+          Para redefinir sua senha, peça ao gerente ou coordenador da sua cooperativa. Os
+          gerentes falam com a equipe EcoTriall. Com a senha provisória em mãos, entre e troque
+          em Perfil, na opção Alterar senha.
+        </p>
+      )}
 
       {/* MVP: abre direto a identificação de objetos pelo celular, sem login */}
       <Link

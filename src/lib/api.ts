@@ -280,3 +280,32 @@ export function apiAtualizarCooperativaPlataforma(
 export function apiDispositivosPlataforma(): Promise<DeviceAdmin[]> {
   return request('/dispositivos')
 }
+
+// ---------- Conta (próprio usuário) ----------
+export function apiAtualizarPerfil(patch: { name?: string; email?: string; phone?: string }): Promise<User> {
+  return request('/auth/me', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  })
+}
+
+export function apiTrocarSenha(senhaAtual: string, novaSenha: string): Promise<{ ok: boolean }> {
+  return request('/auth/senha', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ senha_atual: senhaAtual, nova_senha: novaSenha }),
+  })
+}
+
+export function apiCriarDispositivo(payload: { name: string; location: string }): Promise<Device[]> {
+  return request('/dispositivos', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function apiRedefinirSenha(loginId: string): Promise<{ ok: boolean; senha: string }> {
+  return request(`/usuarios/${loginId}/redefinir-senha`, { method: 'POST' })
+}
