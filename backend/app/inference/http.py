@@ -18,7 +18,8 @@ class InferenciaHTTP:
         }
     """
 
-    def __init__(self, base_url: str, timeout: float = 15.0) -> None:
+    # Folga para a primeira chamada (o modelo carrega) e para a ida e volta por um túnel.
+    def __init__(self, base_url: str, timeout: float = 30.0) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
 
@@ -38,9 +39,12 @@ class InferenciaHTTP:
             ) from exc
 
         material = dados.get("material", "")
-        # aceita tanto material PT quanto classe crua do modelo (inglês)
+        # aceita o material do app, a classe crua do modelo (inglês) ou a classe detalhada
+        # do catálogo (plastico_pet_transparente, cujo prefixo é o material)
         if not material_valido(material):
-            material = CLASSES_MODELO_PARA_MATERIAL.get(material, "outros")
+            material = CLASSES_MODELO_PARA_MATERIAL.get(material) or (
+                material.split("_")[0] if material_valido(material.split("_")[0]) else "outros"
+            )
 
         return ResultadoInferencia(
             material=material,

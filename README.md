@@ -141,8 +141,10 @@ para o front-end. Publique a API primeiro.
 - `DATABASE_URL`: string de conexão do Supabase (a mesma do `backend/.env`).
 - `AUTH_PROVIDER`: `supabase`.
 - `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` e `SUPABASE_SECRET_KEY`: os mesmos do passo 2 acima.
-- `INFERENCE_MODE`: `mock` para a classificação simulada, ou `http` junto com `INFERENCE_URL`
-  para usar o serviço do modelo.
+- `INFERENCE_MODE`: `http` junto com `INFERENCE_URL` para usar o modelo real. O Vercel não roda o
+  modelo: `INFERENCE_URL` aponta para o computador que o roda (por exemplo, por um túnel). Com
+  o modelo desligado, a captura mostra erro. `mock` devolve classificações simuladas e só serve
+  para testar o fluxo.
 - `ALLOWED_ORIGINS`: o endereço exato do front publicado, por exemplo
   `https://ecotriall.vercel.app`. Se o Vercel não expuser a variável `VERCEL`, defina também
   `SERVERLESS=1`.
