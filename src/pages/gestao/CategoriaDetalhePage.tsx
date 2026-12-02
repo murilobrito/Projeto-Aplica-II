@@ -9,7 +9,7 @@ import { Toggle } from '../../components/Toggle'
 import { useGestao } from '../../gestao/GestaoContext'
 import { brl } from '../../lib/format'
 import { MATERIALS } from '../../lib/materials'
-import type { Item } from '../../mocks/categorias'
+import type { Item } from '../../lib/dominio'
 
 const CONFIDENCE_OPTIONS = [75, 80, 85, 90, 95]
 

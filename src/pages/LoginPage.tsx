@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { Camera, Eye, EyeOff, Leaf } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
-import { homeOf } from '../auth/roles'
+import { destinoDe } from '../auth/roles'
 import { Button } from '../components/Button'
 import { Card } from '../components/Card'
 import { Input } from '../components/Input'
@@ -19,7 +19,7 @@ export function LoginPage() {
   const [showHelp, setShowHelp] = useState(false)
 
   // Já está logado? Vai direto para a área dele.
-  if (user) return <Navigate to={homeOf(user.role)} replace />
+  if (user) return <Navigate to={destinoDe(user)} replace />
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -27,7 +27,7 @@ export function LoginPage() {
     setLoading(true)
     try {
       const logged = await login(identifier, password)
-      navigate(homeOf(logged.role), { replace: true })
+      navigate(destinoDe(logged), { replace: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível entrar')
     } finally {
@@ -95,8 +95,8 @@ export function LoginPage() {
       {showHelp && (
         <p className="rounded-xl bg-brand-light p-3 text-xs text-ink">
           Para redefinir sua senha, peça ao gerente ou coordenador da sua cooperativa. Os
-          gerentes falam com a equipe EcoTriall. Com a senha provisória em mãos, entre e troque
-          em Perfil, na opção Alterar senha.
+          gerentes falam com a equipe EcoTriall. Com a senha provisória em mãos, entre e crie
+          uma senha nova.
         </p>
       )}
 
@@ -108,14 +108,6 @@ export function LoginPage() {
         <Camera size={18} />
         Identificar objeto (demonstração)
       </Link>
-
-
-      {/* Provisório: contas de teste enquanto não existe back (senha 123456) */}
-      <p className="rounded-xl bg-offline-bg p-3 text-xs text-offline">
-        Contas de teste (senha 123456): admin@ecotriall.com (equipe EcoTriall),
-        gerente@ecotriall.com, coordenador@ecotriall.com, catador@ecotriall.com, ou só o ID
-        RV-1025 (catador sem e-mail).
-      </p>
     </main>
   )
 }

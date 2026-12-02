@@ -2,7 +2,7 @@ import random
 
 from app.inference.base import ResultadoInferencia
 
-# Mesmas amostras do mock do frontend (src/mocks/captura.ts), já em material PT.
+# Amostras de demonstração, já em material PT.
 AMOSTRAS = [
     ("plastico", "Garrafa Plástica", "Garrafa pet descartada", 0.82),
     ("papel", "Caixa de Papelão", "Caixa de papelão dobrada", 0.93),

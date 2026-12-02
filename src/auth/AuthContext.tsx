@@ -1,6 +1,16 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { ApiError, apiAtualizarPerfil, apiLogin, apiMe, getToken, setAoExpirarSessao, setToken } from '../lib/api'
-import { type User } from '../mocks/users'
+import {
+  ApiError,
+  apiAtualizarPerfil,
+  apiLogin,
+  apiLogout,
+  apiMe,
+  getToken,
+  setAoExpirarSessao,
+  setRefreshToken,
+  setToken,
+} from '../lib/api'
+import { type User } from '../lib/dominio'
 
 const STORAGE_KEY = 'ecotriall:user:v2'
 
@@ -11,6 +21,7 @@ type AuthState = {
   login: (identifier: string, password: string) => Promise<User>
   logout: () => void
   atualizarPerfil: (patch: PerfilPatch) => Promise<User>
+  recarregarUsuario: () => Promise<User>
 }
 
 const AuthContext = createContext<AuthState | null>(null)
@@ -38,17 +49,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // "identifier" pode ser o e-mail OU o ID de usuário
   async function login(identifier: string, password: string) {
-    const { user: autenticado, token } = await apiLogin(identifier, password)
+    const { user: autenticado, token, refreshToken } = await apiLogin(identifier, password)
     setToken(token)
+    setRefreshToken(refreshToken ?? null)
     saveUser(autenticado)
     setUser(autenticado)
     return autenticado
   }
 
-  function logout() {
+  // Limpa só o que está neste navegador (usado também quando o back já derrubou a sessão).
+  function encerrarSessao() {
     setToken(null)
+    setRefreshToken(null)
     saveUser(null)
     setUser(null)
+  }
+
+  function logout() {
+    apiLogout().catch(() => {}) // a requisição sai com o token atual antes de ele ser apagado
+    encerrarSessao()
   }
 
   // Atualiza os próprios dados de contato e reflete no app (sidebar, perfil).
@@ -59,30 +78,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return atual
   }
 
+  async function recarregarUsuario() {
+    const atual = await apiMe()
+    saveUser(atual)
+    setUser(atual)
+    return atual
+  }
+
   // Não basta confiar no que ficou salvo no navegador: ao abrir o app, pergunta ao back
   // se a sessão ainda vale. Se não valer (token vencido, usuário inativado), desloga.
   useEffect(() => {
-    setAoExpirarSessao(logout)
+    setAoExpirarSessao(encerrarSessao)
     if (loadUser()) {
       if (!getToken()) {
-        logout()
+        encerrarSessao()
       } else {
-        apiMe()
-          .then((atual) => {
-            saveUser(atual)
-            setUser(atual)
-          })
-          .catch((e) => {
-            // back fora do ar não derruba a sessão; só 401 (já tratado em api.ts)
-            if (e instanceof ApiError && e.status === 401) logout()
-          })
+        recarregarUsuario().catch((e) => {
+          // back fora do ar não derruba a sessão; só 401 (já tratado em api.ts)
+          if (e instanceof ApiError && e.status === 401) encerrarSessao()
+        })
       }
     }
     return () => setAoExpirarSessao(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  return <AuthContext.Provider value={{ user, login, logout, atualizarPerfil }}>{children}</AuthContext.Provider>
+  return (
+    <AuthContext.Provider value={{ user, login, logout, atualizarPerfil, recarregarUsuario }}>
+      {children}
+    </AuthContext.Provider>
+  )
 }
 
 export function useAuth() {

@@ -4,7 +4,6 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
 from sqlmodel import Session, select
 
-from app.config import settings
 from app.database import get_session
 from app.deps import coop_do_escopo, exige_papel, usuario_atual
 from app.models import Coleta, Cooperativa, Correcao, Dispositivo, Usuario
@@ -138,7 +137,7 @@ def criar_cooperativa(
     coop = Cooperativa(razao=razao, cnpj=cnpj, endereco=endereco, ativa=True)
     session.add(coop)
     session.flush()
-    gerente = criar_usuario_interno(
+    gerente, provisoria = criar_usuario_interno(
         session,
         NovoUsuarioIn(
             name=dados.gerente.name, role="gerente", email=dados.gerente.email, phone=dados.gerente.phone
@@ -148,8 +147,7 @@ def criar_cooperativa(
     session.commit()
     session.refresh(coop)
     session.refresh(gerente)
-    # Ainda não há "esqueci a senha": a senha inicial é a padrão de demonstração.
-    return {**para_front(coop), "gerente": usuario_front(gerente), "senhaInicial": settings.seed_password}
+    return {**para_front(coop), "gerente": usuario_front(gerente), "senhaInicial": provisoria}
 
 
 @router.get("/cooperativas/{coop_id}")

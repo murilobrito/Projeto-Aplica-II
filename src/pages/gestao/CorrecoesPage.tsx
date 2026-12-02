@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { ArrowRight, Cpu } from 'lucide-react'
 import { Card } from '../../components/Card'
+import { EstadoCarga } from '../../components/EstadoCarga'
 import { FilterChips } from '../../components/FilterChips'
 import { apiCorrecoes } from '../../lib/api'
-import type { Correction } from '../../mocks/gestao'
+import { useCarregar } from '../../lib/useCarregar'
 
 type Period = 'hoje' | 'semana' | 'mes'
 
@@ -16,19 +17,16 @@ const MAX_DAYS: Record<Period, number> = { hoje: 0, semana: 7, mes: 30 }
 
 export function CorrecoesPage() {
   const [period, setPeriod] = useState<Period>('hoje')
-  const [correcoes, setCorrecoes] = useState<Correction[]>([])
-  const [carregando, setCarregando] = useState(true)
+  const { dados: correcoes, erro, recarregar } = useCarregar(apiCorrecoes)
 
-  useEffect(() => {
-    let ativo = true
-    apiCorrecoes()
-      .then((c) => { if (ativo) setCorrecoes(c) })
-      .catch(() => {})
-      .finally(() => { if (ativo) setCarregando(false) })
-    return () => {
-      ativo = false
-    }
-  }, [])
+  if (!correcoes) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-2xl font-extrabold text-ink">Histórico de Correções</h1>
+        <EstadoCarga erro={erro} onTentar={recarregar} />
+      </div>
+    )
+  }
 
   const list = correcoes.filter((c) => c.ageDays <= MAX_DAYS[period])
 
@@ -64,9 +62,7 @@ export function CorrecoesPage() {
             </Card>
           </li>
         ))}
-        {!carregando && list.length === 0 && (
-          <p className="text-sm text-ink-muted">Nenhuma correção neste período.</p>
-        )}
+        {list.length === 0 && <p className="text-sm text-ink-muted">Nenhuma correção neste período.</p>}
       </ul>
     </div>
   )

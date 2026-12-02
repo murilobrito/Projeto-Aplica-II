@@ -6,7 +6,7 @@ import { Toggle } from '../../components/Toggle'
 import { apiAtualizarBasePrice, apiAtualizarItem, apiCategorias } from '../../lib/api'
 import { MATERIALS } from '../../lib/materials'
 import { useCarregar } from '../../lib/useCarregar'
-import type { Category, Item } from '../../mocks/categorias'
+import type { Category, Item } from '../../lib/dominio'
 
 // Campo numérico que só salva quando o usuário sai dele e o valor mudou
 function CampoNumero({

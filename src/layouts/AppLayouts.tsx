@@ -3,8 +3,10 @@ import { Outlet, useLocation } from 'react-router'
 import { Award, Bell, Building2, Clock, Cpu, House, LayoutDashboard, Library, Menu, User } from 'lucide-react'
 import { AppHeader, type HeaderVariant } from '../components/AppHeader'
 import { BottomNav, type NavItem } from '../components/BottomNav'
+import { EstadoCarga } from '../components/EstadoCarga'
 import { GestaoSidebar } from '../components/GestaoSidebar'
 import { GestaoToast } from '../components/GestaoToast'
+import { useGestao } from '../gestao/GestaoContext'
 
 // Admin (equipe EcoTriall) — ainda no shell mobile
 const plataformaNav: NavItem[] = [
@@ -39,6 +41,7 @@ function MobileShell({ variant, nav }: { variant: HeaderVariant; nav: NavItem[] 
 // Painel web do coordenador: sidebar no desktop, drawer no mobile, conteúdo em largura cheia
 export function GestaoLayout() {
   const [drawerAberto, setDrawerAberto] = useState(false)
+  const { carga } = useGestao()
 
   return (
     <div className="flex min-h-dvh bg-surface">
@@ -75,7 +78,11 @@ export function GestaoLayout() {
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
           <div className="mx-auto w-full max-w-7xl">
-            <Outlet />
+            {carga.estado === 'pronto' ? (
+              <Outlet />
+            ) : (
+              <EstadoCarga erro={carga.estado === 'erro' ? (carga.erro ?? 'Erro ao carregar') : null} onTentar={carga.recarregar} />
+            )}
           </div>
         </main>
       </div>

@@ -12,7 +12,7 @@ from app.materiais import MATERIAIS
 from app.models import Categoria, Coleta, Cooperativa, Correcao, Dispositivo, Grupo, Item, Usuario
 from app.security import hash_senha
 
-# Mesmos usuários de src/mocks/users.ts + src/mocks/gestao.ts
+# Usuários de demonstração
 USUARIOS = [
     ("EC-0001", "Equipe EcoTriall", "admin@ecotriall.com", None, "admin", True),
     ("RV-0001", "Ana Maria Castro", "gerente@ecotriall.com", "(11) 98765-4321", "gerente", True),
@@ -31,7 +31,7 @@ DISPOSITIVOS = [
     (4, "Lixeira Inteligente #04", "Área Externa - Doca", True, "RV-1027", 66, "Boa", "Há 4 min"),
 ]
 
-# Taxonomia de src/mocks/categorias.ts: (material, base_price, tag, grupos)
+# Taxonomia do catálogo: (material, base_price, tag, grupos)
 # grupo = (slug, label, itens);  item = (slug, label, price, hard)
 CATEGORIAS = [
     ("plastico", 1.5, "Reciclável Especial", [
@@ -73,12 +73,17 @@ CATEGORIAS = [
 ]
 
 
+def _senha_do_seed() -> str:
+    # Com o Supabase Auth as contas e senhas nascem no script de migração, não aqui.
+    return hash_senha(settings.seed_password) if settings.auth_provider == "local" else ""
+
+
 def _seed_base(session: Session) -> None:
     if session.exec(select(Usuario)).first() is not None:
         return
 
     coop = session.exec(select(Cooperativa).order_by(Cooperativa.id)).first()
-    senha = hash_senha(settings.seed_password)
+    senha = _senha_do_seed()
     for login_id, name, email, phone, role, active in USUARIOS:
         # o admin é da plataforma (EcoTriall), não de uma cooperativa
         coop_id = None if role == "admin" else coop.id
@@ -107,7 +112,6 @@ def _seed_categorias(session: Session) -> None:
 def _seed_cooperativa(session: Session) -> None:
     if session.exec(select(Cooperativa)).first() is not None:
         return
-    # de src/mocks/gestao.ts (COOP)
     session.add(Cooperativa(
         razao="Cooperativa Recicla Vida Ltda",
         cnpj="12.345.678/0001-90",
@@ -126,7 +130,7 @@ def _seed_cooperativa2(session: Session) -> None:
     coop = Cooperativa(razao="Cooperativa Verde Esperança Ltda", cnpj=CNPJ_COOP2, endereco="Av. das Palmeiras, 450 - Sumaré/SP")
     session.add(coop)
     session.flush()
-    senha = hash_senha(settings.seed_password)
+    senha = _senha_do_seed()
     session.add(Usuario(login_id="RV-0003", name="Beatriz Nunes", email="gerente2@ecotriall.com", phone="(19) 98888-1111", role="gerente", active=True, senha_hash=senha, cooperativa_id=coop.id))
     session.add(Usuario(login_id="RV-1030", name="Paulo Souza", email=None, phone="(19) 97777-2222", role="catador", active=True, senha_hash=senha, cooperativa_id=coop.id))
     session.flush()

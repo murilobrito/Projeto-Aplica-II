@@ -1,38 +1,36 @@
-import { useEffect, useState } from 'react'
 import { Badge } from '../../components/Badge'
 import { Card } from '../../components/Card'
+import { EstadoCarga } from '../../components/EstadoCarga'
 import { useGestao } from '../../gestao/GestaoContext'
-import { apiDashboard, type DashboardData } from '../../lib/api'
+import { apiDashboard } from '../../lib/api'
+import type { Kpi } from '../../lib/dominio'
 import { brl, kg } from '../../lib/format'
 import { MATERIALS } from '../../lib/materials'
-import { DAILY_KG, KPIS, MIX, TOTAL_KG } from '../../mocks/gestao'
+import { useCarregar } from '../../lib/useCarregar'
+
+// Verde quando o indicador melhorou; para a taxa de correção, melhorar é cair.
+function variante(k: Kpi): 'success' | 'warning' | 'offline' {
+  if (k.delta.includes('+')) return k.id === 'correcao' ? 'warning' : 'success'
+  if (k.delta.startsWith('-')) return k.id === 'correcao' ? 'success' : 'warning'
+  return 'offline'
+}
 
 export function GestaoDashboardPage() {
   const { categories } = useGestao()
-  const [data, setData] = useState<DashboardData | null>(null)
+  const { dados: data, erro, recarregar } = useCarregar(apiDashboard)
 
-  useEffect(() => {
-    let ativo = true
-    apiDashboard().then((d) => { if (ativo) setData(d) }).catch(() => {})
-    return () => {
-      ativo = false
-    }
-  }, [])
+  if (!data) return <EstadoCarga erro={erro} onTentar={recarregar} />
 
-  // Mock como fallback enquanto o backend não responde.
-  const kpis = data?.kpis ?? KPIS
-  const mix = data?.mix ?? MIX
-  const dailyKg = data?.dailyKg ?? DAILY_KG
-  const totalKg = (data?.totalKg ?? TOTAL_KG)['30'] ?? 0
+  const { kpis, mix, dailyKg } = data
+  const totalKg = data.totalKg['30']
 
   const max = Math.max(...dailyKg, 1)
   const media = dailyKg.reduce((soma, v) => soma + v, 0) / dailyKg.length
 
   // Valor estimado do lote = peso por material × preço base da categoria
   const linhasValor = mix.map((m) => {
-    const peso = (totalKg * m.percent) / 100
     const preco = categories.find((c) => c.id === m.material)?.basePrice ?? 0
-    return { material: m.material, peso, valor: peso * preco }
+    return { material: m.material, peso: m.kg, valor: m.kg * preco }
   })
   const valorTotal = linhasValor.reduce((soma, l) => soma + l.valor, 0)
 
@@ -60,7 +58,7 @@ export function GestaoDashboardPage() {
             <p className="text-[11px] font-bold uppercase tracking-wide text-ink-muted">{k.label}</p>
             <div className="mt-2 flex items-end justify-between gap-2">
               <p className="text-2xl font-extrabold text-ink">{k.value}</p>
-              <Badge variant="success" className="px-2 py-0.5 text-[11px]">
+              <Badge variant={variante(k)} className="px-2 py-0.5 text-[11px]">
                 {k.delta}
               </Badge>
             </div>
@@ -74,7 +72,7 @@ export function GestaoDashboardPage() {
           <div className="flex items-center justify-between">
             <p className="font-extrabold text-ink">Coleta nos últimos 30 dias</p>
             <span className="rounded-full bg-brand-light px-3 py-1 text-[11px] font-bold text-brand">
-              Média {media.toFixed(1)} kg/dia
+              Média {media.toFixed(1).replace('.', ',')} kg/dia
             </span>
           </div>
           <div className="relative mt-5 flex h-40 items-end gap-1 sm:gap-1.5">
@@ -87,7 +85,7 @@ export function GestaoDashboardPage() {
                 key={i}
                 className="flex-1 rounded-t bg-brand/70 transition-colors hover:bg-brand"
                 style={{ height: `${(v / max) * 100}%` }}
-                title={`${v} kg`}
+                title={kg(v)}
               />
             ))}
           </div>
@@ -101,17 +99,21 @@ export function GestaoDashboardPage() {
         <Card>
           <p className="font-extrabold text-ink">Mix por tipo de material</p>
           <div className="mt-4 flex items-center justify-center">
-            <div
-              className="relative size-36 rounded-full"
-              style={{ background: `conic-gradient(${stops})` }}
-              role="img"
-              aria-label="Distribuição do mix de materiais"
-            >
-              <div className="absolute inset-[18%] flex flex-col items-center justify-center rounded-full bg-white">
-                <span className="text-lg font-extrabold text-ink">{Math.round(totalKg)}</span>
-                <span className="text-[10px] font-bold text-ink-muted">kg no mês</span>
+            {mix.length === 0 ? (
+              <p className="py-12 text-center text-sm text-ink-muted">Nenhuma coleta nos últimos 30 dias.</p>
+            ) : (
+              <div
+                className="relative size-36 rounded-full"
+                style={{ background: `conic-gradient(${stops})` }}
+                role="img"
+                aria-label="Distribuição do mix de materiais"
+              >
+                <div className="absolute inset-[18%] flex flex-col items-center justify-center rounded-full bg-white">
+                  <span className="text-lg font-extrabold text-ink">{Math.round(totalKg)}</span>
+                  <span className="text-[10px] font-bold text-ink-muted">kg no mês</span>
+                </div>
               </div>
-            </div>
+            )}
           </div>
           <ul className="mt-4 flex flex-col gap-2">
             {mix.map((m) => (

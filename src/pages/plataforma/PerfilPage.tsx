@@ -3,6 +3,7 @@ import { ROLE_LABEL } from '../../auth/roles'
 import { Avatar } from '../../components/Avatar'
 import { Badge } from '../../components/Badge'
 import { Card } from '../../components/Card'
+import { TrocarSenhaForm } from '../../components/TrocarSenhaForm'
 
 export function PlataformaPerfilPage() {
   const { user, logout } = useAuth()
@@ -27,6 +28,13 @@ export function PlataformaPerfilPage() {
           <dt className="text-ink-muted">Acesso</dt>
           <dd className="font-bold text-ink">Todas as cooperativas</dd>
         </dl>
+      </Card>
+
+      <Card>
+        <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">Alterar senha</p>
+        <div className="mt-3">
+          <TrocarSenhaForm />
+        </div>
       </Card>
 
       <button onClick={logout} className="rounded-xl bg-danger-soft py-3 text-sm font-bold text-danger">

@@ -19,3 +19,8 @@ export function areaOf(role: Role): Area {
 export function homeOf(role: Role): string {
   return `/${areaOf(role)}`
 }
+
+// Quem entrou com senha provisória só segue depois de criar a sua.
+export function destinoDe(user: { role: Role; precisaTrocarSenha?: boolean }): string {
+  return user.precisaTrocarSenha ? '/trocar-senha' : homeOf(user.role)
+}

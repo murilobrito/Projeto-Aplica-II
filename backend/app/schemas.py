@@ -1,3 +1,5 @@
+import datetime as dt
+
 from pydantic import BaseModel
 
 
@@ -14,15 +16,28 @@ class UserOut(BaseModel):
     role: str
     cooperativaId: int | None = None  # nulo para o admin da plataforma
     cooperativa: str | None = None  # nome (razão social) para exibir
+    precisaTrocarSenha: bool = False  # entrou com senha provisória
+    phone: str | None = None
+    criadoEm: dt.datetime | None = None  # quando entrou no sistema
 
 
 class LoginOut(BaseModel):
     user: UserOut
     token: str
+    refreshToken: str | None = None
+
+
+class RefreshIn(BaseModel):
+    refreshToken: str
+
+
+class RefreshOut(BaseModel):
+    token: str
+    refreshToken: str | None = None
 
 
 # ---------- Captura / classificação ----------
-# Espelha o type Detection do front (src/mocks/captura.ts).
+# Espelha o type Detection do front (src/lib/dominio.ts).
 class Detection(BaseModel):
     material: str  # plastico | papel | metal | vidro | organico | outros
     title: str

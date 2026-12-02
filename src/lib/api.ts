@@ -1,8 +1,19 @@
 import type { MaterialId } from './materials'
-import type { Detection } from '../mocks/captura'
-import type { User } from '../mocks/users'
-import type { Coop, CoopUser, Correction, Device, Kpi } from '../mocks/gestao'
-import type { Category } from '../mocks/categorias'
+import type {
+  Category,
+  CatadorStats,
+  Classificacao,
+  Coop,
+  CoopUser,
+  Correction,
+  Detection,
+  Device,
+  Kpi,
+  MixItem,
+  PainelCatador,
+  Periodo,
+  User,
+} from './dominio'
 
 // URL do backend. Em produção defina VITE_API_URL no .env do front.
 export const API_URL: string =
@@ -10,23 +21,28 @@ export const API_URL: string =
   'http://localhost:8000'
 
 const TOKEN_KEY = 'ecotriall:token'
+const REFRESH_KEY = 'ecotriall:refresh'
 
-export function getToken(): string | null {
+function ler(chave: string): string | null {
   try {
-    return localStorage.getItem(TOKEN_KEY)
+    return localStorage.getItem(chave)
   } catch {
     return null
   }
 }
 
-export function setToken(token: string | null): void {
+function gravar(chave: string, valor: string | null): void {
   try {
-    if (token) localStorage.setItem(TOKEN_KEY, token)
-    else localStorage.removeItem(TOKEN_KEY)
+    if (valor) localStorage.setItem(chave, valor)
+    else localStorage.removeItem(chave)
   } catch {
-    // sem localStorage (aba privada): segue sem persistir o token
+    // sem localStorage (aba privada): segue sem persistir
   }
 }
+
+export const getToken = () => ler(TOKEN_KEY)
+export const setToken = (token: string | null) => gravar(TOKEN_KEY, token)
+export const setRefreshToken = (token: string | null) => gravar(REFRESH_KEY, token)
 
 export class ApiError extends Error {
   status: number
@@ -42,7 +58,36 @@ export function setAoExpirarSessao(fn: (() => void) | null): void {
   aoExpirarSessao = fn
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+// O token de acesso dura pouco (1 h no Supabase). Quando vence, troca-se o refresh token por
+// um novo; várias requisições que falham juntas compartilham a mesma troca, porque o refresh
+// token só pode ser usado uma vez.
+type Renovacao = 'ok' | 'recusada' | 'indisponivel'
+let renovando: Promise<Renovacao> | null = null
+
+function renovarSessao(): Promise<Renovacao> {
+  const refresh = ler(REFRESH_KEY)
+  if (!refresh) return Promise.resolve('recusada')
+  renovando ??= fetch(`${API_URL}/auth/refresh`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshToken: refresh }),
+  })
+    .then(async (res): Promise<Renovacao> => {
+      if (res.status === 401) return 'recusada'
+      if (!res.ok) return 'indisponivel'
+      const dados = (await res.json()) as { token: string; refreshToken?: string | null }
+      setToken(dados.token)
+      setRefreshToken(dados.refreshToken ?? null)
+      return 'ok'
+    })
+    .catch((): Renovacao => 'indisponivel')
+    .finally(() => {
+      renovando = null
+    })
+  return renovando
+}
+
+async function request<T>(path: string, init: RequestInit = {}, jaRenovou = false): Promise<T> {
   const headers = new Headers(init.headers)
   const token = getToken()
   if (token) headers.set('Authorization', `Bearer ${token}`)
@@ -57,20 +102,33 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     } catch {
       // resposta sem JSON: mantém a mensagem padrão
     }
-    // 401 fora do login = token expirado/inválido ou usuário desativado: derruba a sessão
-    if (res.status === 401 && token && path !== '/auth/login') aoExpirarSessao?.()
+    // 401 fora do login = token vencido/inválido ou usuário desativado: tenta renovar a
+    // sessão uma vez e, se não der, derruba
+    if (res.status === 401 && token && path !== '/auth/login') {
+      const renovacao = jaRenovou ? 'recusada' : await renovarSessao()
+      if (renovacao === 'ok') return request<T>(path, init, true)
+      if (renovacao === 'recusada') aoExpirarSessao?.()
+    }
     throw new ApiError(mensagem, res.status)
   }
 
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T)
 }
 
-export function apiLogin(identifier: string, password: string): Promise<{ user: User; token: string }> {
+export function apiLogin(
+  identifier: string,
+  password: string,
+): Promise<{ user: User; token: string; refreshToken?: string | null }> {
   return request('/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ identifier, password }),
   })
+}
+
+// Avisa o back para encerrar a sessão no Supabase; quem está saindo não precisa esperar.
+export function apiLogout(): Promise<void> {
+  return request('/auth/logout', { method: 'POST' })
 }
 
 export function apiMe(): Promise<User> {
@@ -91,7 +149,7 @@ export type CorrecaoPayload = {
   device_id?: number
 }
 
-export function apiCorrecao(payload: CorrecaoPayload): Promise<{ ok: boolean; id: number }> {
+export function apiCorrecao(payload: CorrecaoPayload): Promise<{ ok: boolean; id: number | null }> {
   return request('/correcoes', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -100,16 +158,32 @@ export function apiCorrecao(payload: CorrecaoPayload): Promise<{ ok: boolean; id
 }
 
 // ---------- Gestão (leituras) ----------
+export type PeriodoDias = '7' | '30' | '90'
+
 export type DashboardData = {
   kpis: Kpi[]
-  mix: { material: MaterialId; percent: number }[]
-  dailyKg: number[]
-  totalKg: Record<string, number>
+  mix: MixItem[] // últimos 30 dias, por peso
+  mixPorPeriodo: Record<PeriodoDias, MixItem[]>
+  dailyKg: number[] // últimos 30 dias, do mais antigo até hoje
+  totalKg: Record<PeriodoDias, number>
   itemsToday: number
 }
 
 export function apiDashboard(): Promise<DashboardData> {
   return request('/dashboard')
+}
+
+export function apiEquipe(): Promise<Record<string, CatadorStats>> {
+  return request('/equipe/desempenho')
+}
+
+// ---------- Catador (o próprio usuário) ----------
+export function apiPainelCatador(): Promise<PainelCatador> {
+  return request('/catador/painel')
+}
+
+export function apiHistorico(periodo: Periodo): Promise<Classificacao[]> {
+  return request(`/catador/historico?periodo=${periodo}`)
 }
 
 export function apiDispositivos(): Promise<Device[]> {
@@ -133,7 +207,9 @@ export type NovoUsuarioPayload = {
   device_id?: number | null
 }
 
-export function apiCriarUsuario(payload: NovoUsuarioPayload): Promise<CoopUser> {
+export type UsuarioCriado = CoopUser & { senhaProvisoria: string }
+
+export function apiCriarUsuario(payload: NovoUsuarioPayload): Promise<UsuarioCriado> {
   return request('/usuarios', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

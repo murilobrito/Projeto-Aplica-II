@@ -10,17 +10,16 @@ import { Card } from '../../components/Card'
 import { Input } from '../../components/Input'
 import { useGestao } from '../../gestao/GestaoContext'
 import { apiTrocarSenha } from '../../lib/api'
-import { COOP_USERS } from '../../mocks/gestao'
+import { erroDeSenha } from '../../lib/senha'
 
 export function GestaoPerfilPage() {
   const { user, logout, atualizarPerfil } = useAuth()
   const { coop, updateCoop } = useGestao()
-  const me = COOP_USERS.find((u) => u.id === user?.loginId)
 
   // MOCK: no back, "Salvar" vira PATCH /me e PATCH /cooperativa
   const [name, setName] = useState(user?.name ?? '')
   const [email, setEmail] = useState(user?.email ?? '')
-  const [phone, setPhone] = useState(me?.phone ?? '')
+  const [phone, setPhone] = useState(user?.phone ?? '')
   const [razao, setRazao] = useState(coop.razao)
   const [cnpj, setCnpj] = useState(coop.cnpj)
   const [endereco, setEndereco] = useState(coop.endereco)
@@ -52,8 +51,9 @@ export function GestaoPerfilPage() {
 
   async function savePassword(e: FormEvent) {
     e.preventDefault()
-    if (newPassword.length < 6) {
-      setMessage({ type: 'error', text: 'A nova senha precisa ter pelo menos 6 caracteres' })
+    const problema = erroDeSenha(newPassword)
+    if (problema) {
+      setMessage({ type: 'error', text: problema })
       return
     }
     try {

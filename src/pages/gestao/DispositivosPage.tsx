@@ -8,7 +8,7 @@ import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Input } from '../../components/Input'
 import { useGestao } from '../../gestao/GestaoContext'
-import type { Device } from '../../mocks/gestao'
+import type { Device } from '../../lib/dominio'
 import { AssignCatadorSheet } from './VinculoSheets'
 
 export function GestaoDispositivosPage() {

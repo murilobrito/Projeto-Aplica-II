@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { Info } from 'lucide-react'
+import { CheckCircle2, Info } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
 import { ROLE_LABEL, type Role } from '../../auth/roles'
 import { can } from '../../auth/permissions'
@@ -11,6 +11,7 @@ import { Card } from '../../components/Card'
 import { Input } from '../../components/Input'
 import { Select } from '../../components/Select'
 import { nextUserId, useGestao } from '../../gestao/GestaoContext'
+import type { UsuarioCriado } from '../../lib/api'
 
 export function NovoUsuarioPage() {
   const { user } = useAuth()
@@ -21,6 +22,7 @@ export function NovoUsuarioPage() {
   const [phone, setPhone] = useState('')
   const [role, setRole] = useState<Role>('catador')
   const [deviceId, setDeviceId] = useState('')
+  const [criado, setCriado] = useState<UsuarioCriado | null>(null)
   if (!user) return null
 
   // Quais perfis este usuário pode criar (a regra vem de permissions.ts)
@@ -30,14 +32,48 @@ export function NovoUsuarioPage() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     try {
-      await addUser({ name, role, email, phone, deviceId: deviceId ? Number(deviceId) : null })
-      navigate('/gestao/usuarios')
+      setCriado(await addUser({ name, role, email, phone, deviceId: deviceId ? Number(deviceId) : null }))
     } catch {
       // backend fora: o aviso de erro aparece pelo GestaoContext e o formulário fica
     }
   }
 
   const firstName = name.trim().split(/\s+/)[0] || 'O usuário'
+
+  if (criado) {
+    return (
+      <div className="flex flex-col gap-4">
+        <Card className="flex flex-col items-center gap-2 py-6 text-center">
+          <CheckCircle2 size={40} className="text-brand" />
+          <h1 className="text-xl font-extrabold text-ink">Usuário criado!</h1>
+          <p className="text-sm text-ink-muted">{criado.name}</p>
+        </Card>
+
+        <Card className="flex flex-col gap-3">
+          <h2 className="font-extrabold text-ink">Acesso</h2>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+            <dt className="text-ink-muted">ID de usuário</dt>
+            <dd className="font-bold text-ink">{criado.id}</dd>
+            {criado.email && (
+              <>
+                <dt className="text-ink-muted">E-mail</dt>
+                <dd className="font-bold text-ink">{criado.email}</dd>
+              </>
+            )}
+            <dt className="text-ink-muted">Senha provisória</dt>
+            <dd className="font-bold text-ink">{criado.senhaProvisoria}</dd>
+          </dl>
+          <p className="rounded-xl bg-offline-bg p-3 text-xs font-medium text-offline">
+            Passe estes dados agora: esta tela não aparece de novo. No primeiro acesso a pessoa cria a senha definitiva.
+          </p>
+        </Card>
+
+        <Button fullWidth onClick={() => navigate('/gestao/usuarios')}>
+          Concluir
+        </Button>
+      </div>
+    )
+  }
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -115,13 +151,11 @@ export function NovoUsuarioPage() {
 
       <div className="flex items-start gap-2 rounded-xl bg-brand-light p-3 text-sm text-brand">
         <Info size={18} className="mt-0.5 shrink-0" />
-        {email.trim()
-          ? `O registro é gerado automaticamente. ${firstName} receberá um convite por e-mail para definir a senha.`
-          : `O registro é gerado automaticamente. ${firstName} entra pelo ID e define a senha no primeiro acesso.`}
+        {`O registro é gerado automaticamente. Ao criar, você recebe uma senha provisória para repassar. ${firstName} entra pelo ${email.trim() ? 'ID ou e-mail' : 'ID'} e define a senha definitiva no primeiro acesso.`}
       </div>
 
       <Button type="submit" fullWidth>
-        Enviar convite
+        Criar usuário
       </Button>
     </form>
   )

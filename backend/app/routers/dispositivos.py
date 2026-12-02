@@ -1,16 +1,26 @@
+import datetime as dt
+
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlmodel import Session, select
 
+from app import estatisticas as est
 from app.database import get_session
 from app.deps import coop_do_escopo, exige_papel, usuario_atual
-from app.models import Cooperativa, Dispositivo, Usuario
+from app.models import Coleta, Cooperativa, Dispositivo, Usuario
 from app.schemas import NovoDispositivoIn, VinculoIn
 
 router = APIRouter(prefix="/dispositivos", tags=["dispositivos"])
 
 
-def para_front(d: Dispositivo, nomes_coop: dict[int, str] | None = None) -> dict:
-    # nomes de campo iguais ao type Device do front (src/mocks/gestao.ts)
+def para_front(
+    d: Dispositivo,
+    nomes_coop: dict[int, str],
+    ultima_coleta: dict[int, dt.datetime],
+    itens_hoje: dict[int, int],
+) -> dict:
+    # nomes de campo iguais ao type Device do front (src/lib/dominio.ts)
+    ultima = ultima_coleta.get(d.id)
     return {
         "id": d.id,
         "name": d.name,
@@ -19,9 +29,10 @@ def para_front(d: Dispositivo, nomes_coop: dict[int, str] | None = None) -> dict
         "catadorId": d.catador_id,
         "battery": d.battery,
         "signal": d.signal,
-        "lastActivity": d.last_activity,
+        "lastActivity": est.quando(ultima) if ultima else "Sem atividade",
+        "itemsToday": itens_hoje.get(d.id, 0),
         "cooperativaId": d.cooperativa_id,
-        "cooperativa": (nomes_coop or {}).get(d.cooperativa_id),
+        "cooperativa": nomes_coop.get(d.cooperativa_id),
     }
 
 
@@ -29,8 +40,25 @@ def _listar(session: Session, coop: int | None) -> list[dict]:
     consulta = select(Dispositivo).order_by(Dispositivo.id)
     if coop is not None:
         consulta = consulta.where(Dispositivo.cooperativa_id == coop)
+    dispositivos = session.exec(consulta).all()
+    ids = [d.id for d in dispositivos]
+
+    ultima_coleta = dict(
+        session.exec(
+            select(Coleta.device_id, func.max(Coleta.created_at))
+            .where(Coleta.device_id.in_(ids))
+            .group_by(Coleta.device_id)
+        ).all()
+    )
+    itens_hoje = dict(
+        session.exec(
+            select(Coleta.device_id, func.count())
+            .where(Coleta.device_id.in_(ids), Coleta.created_at >= est.inicio_do_dia_utc(est.hoje()))
+            .group_by(Coleta.device_id)
+        ).all()
+    )
     nomes = {c.id: c.razao for c in session.exec(select(Cooperativa)).all()}
-    return [para_front(d, nomes) for d in session.exec(consulta).all()]
+    return [para_front(d, nomes, ultima_coleta, itens_hoje) for d in dispositivos]
 
 
 @router.get("")
@@ -59,7 +87,7 @@ def criar_dispositivo(
     if not nome or not local:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Informe nome e localização")
 
-    novo = Dispositivo(name=nome, location=local, active=True, cooperativa_id=coop, last_activity="Agora")
+    novo = Dispositivo(name=nome, location=local, active=True, cooperativa_id=coop)
     session.add(novo)
     session.commit()
     return _listar(session, coop)

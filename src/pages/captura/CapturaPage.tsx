@@ -2,12 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Check, Leaf, LogOut } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
-import { COOP_NAME } from '../../lib/config'
+import { nomeCoop } from '../../lib/config'
 import { MATERIALS, type MaterialId } from '../../lib/materials'
 import { useCamera } from '../../lib/useCamera'
 import { apiClassificar, apiCorrecao } from '../../lib/api'
-import { CAPTURE_WAIT_MS, CONFIRM_MS, type Detection } from '../../mocks/captura'
+import type { Detection } from '../../lib/dominio'
 import { TurnoPanel, type ItemTurno } from './TurnoPanel'
+
+// Espera até a IA reconhecer sozinha (toque na moldura reconhece na hora)
+const CAPTURE_WAIT_MS = 3500
+// Tempo da tela "Item registrado!" antes da próxima captura
+const CONFIRM_MS = 2500
 
 const FOTO_VAZIA = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' })
 const ORDEM: MaterialId[] = ['plastico', 'papel', 'metal', 'vidro', 'organico', 'outros']
@@ -126,7 +131,7 @@ export function CapturaPage({ embedded = false }: { embedded?: boolean }) {
             <span className="flex size-9 items-center justify-center rounded-full bg-brand text-white">
               <Leaf size={18} />
             </span>
-            <span className="font-extrabold text-ink">{COOP_NAME}</span>
+            <span className="font-extrabold text-ink">{user ? nomeCoop(user) : 'Demonstração'}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-[11px] font-bold text-brand">

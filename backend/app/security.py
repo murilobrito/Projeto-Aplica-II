@@ -1,9 +1,35 @@
 import datetime as dt
+import secrets
+import string
 
 import bcrypt
 import jwt
 
 from app.config import settings
+
+# sem 0/O, 1/l/I: a senha provisória é lida em voz alta ou copiada de uma tela
+_ALFABETO = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def erro_de_politica(senha: str) -> str | None:
+    if len(senha) < 8:
+        return "A nova senha precisa ter ao menos 8 caracteres"
+    if len(senha.encode()) > 72:  # limite do bcrypt
+        return "A nova senha pode ter no máximo 72 caracteres"
+    if not any(c.isalpha() for c in senha) or not any(c.isdigit() for c in senha):
+        return "A nova senha precisa ter letras e números"
+    return None
+
+
+def gerar_senha_provisoria() -> str:
+    while True:
+        senha = "".join(secrets.choice(_ALFABETO) for _ in range(10))
+        if (
+            any(c in string.ascii_lowercase for c in senha)
+            and any(c in string.ascii_uppercase for c in senha)
+            and any(c.isdigit() for c in senha)
+        ):
+            return senha
 
 
 def hash_senha(senha: str) -> str:
@@ -11,6 +37,8 @@ def hash_senha(senha: str) -> str:
 
 
 def conferir_senha(senha: str, hashed: str) -> bool:
+    if not hashed:
+        return False
     try:
         return bcrypt.checkpw(senha.encode(), hashed.encode())
     except ValueError:

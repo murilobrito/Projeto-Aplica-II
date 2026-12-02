@@ -7,6 +7,7 @@ export function RequireArea({ area }: { area: Area }) {
   const { user } = useAuth()
 
   if (!user) return <Navigate to="/login" replace />
+  if (user.precisaTrocarSenha) return <Navigate to="/trocar-senha" replace />
   if (areaOf(user.role) !== area) return <Navigate to={homeOf(user.role)} replace />
 
   return <Outlet />

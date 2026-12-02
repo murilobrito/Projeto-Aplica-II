@@ -14,7 +14,7 @@ router = APIRouter(tags=["categorias"])
 
 
 def item_front(i: Item, ajuste: AjusteItem | None = None) -> dict:
-    # nomes de campo iguais ao type Item do front (src/mocks/categorias.ts)
+    # nomes de campo iguais ao type Item do front (src/lib/dominio.ts)
     d = {
         "id": i.id,
         "label": i.label,

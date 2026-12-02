@@ -5,6 +5,7 @@ import { GestaoLayout } from './layouts/AppLayouts'
 import { CatadorLayout } from './layouts/CatadorLayout'
 import { PlataformaLayout } from './layouts/PlataformaLayout'
 import { LoginPage } from './pages/LoginPage'
+import { TrocarSenhaPage } from './pages/TrocarSenhaPage'
 import { CatalogoPage } from './pages/plataforma/CatalogoPage'
 import { CooperativaDetalhePage } from './pages/plataforma/CooperativaDetalhePage'
 import { CooperativasPage } from './pages/plataforma/CooperativasPage'
@@ -39,6 +40,7 @@ function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/trocar-senha" element={<TrocarSenhaPage />} />
           {/* MVP: identificação pelo celular, pública (sem login) */}
           <Route path="/captura" element={<CapturaPage />} />
 

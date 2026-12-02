@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { Bell, Leaf, Menu } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
-import { APP_NAME, COOP_NAME } from '../lib/config'
+import { APP_NAME, nomeCoop } from '../lib/config'
 
 const circleButton =
   'flex size-10 items-center justify-center rounded-full bg-brand-light text-brand'
@@ -21,7 +21,7 @@ export function AppHeader({ variant }: { variant: HeaderVariant }) {
         {variant === 'gestao' && (
           <div className="leading-tight">
             <p className="text-sm font-extrabold text-ink">{APP_NAME}</p>
-            <p className="text-[10px] font-medium text-ink-muted">{COOP_NAME}</p>
+            <p className="text-[10px] font-medium text-ink-muted">{nomeCoop(user)}</p>
           </div>
         )}
         {variant === 'plataforma' && (
@@ -30,7 +30,7 @@ export function AppHeader({ variant }: { variant: HeaderVariant }) {
             <p className="text-[10px] font-bold tracking-wide text-ink-muted">PLATAFORMA</p>
           </div>
         )}
-        {variant === 'catador' && <p className="text-sm font-extrabold text-ink">{COOP_NAME}</p>}
+        {variant === 'catador' && <p className="text-sm font-extrabold text-ink">{nomeCoop(user)}</p>}
         {variant === 'catador-home' && (
           <div className="leading-tight">
             <p className="text-[10px] font-bold tracking-wide text-brand">{APP_NAME.toUpperCase()}</p>

@@ -1,45 +1,27 @@
-import datetime as dt
-from collections import Counter
-
 from fastapi import APIRouter, Depends
 from sqlmodel import Session, select
 
+from app import estatisticas as est
 from app.database import get_session
 from app.deps import coop_do_escopo, usuario_atual
 from app.models import Categoria, Coleta, Correcao, PrecoBase, Usuario
 
 router = APIRouter(tags=["dashboard"])
 
-MIX_PADRAO = [
-    {"material": "plastico", "percent": 42},
-    {"material": "papel", "percent": 28},
-    {"material": "metal", "percent": 15},
-    {"material": "vidro", "percent": 10},
-    {"material": "organico", "percent": 5},
-]
-# kg ainda são estimativa: não há sensor de peso no MVP (ver README).
-TOTAL_KG = {"7": 570, "30": 2450, "90": 7100}
-DAILY_KG = [round(45 + i * 2.4 + ((i * 37) % 11) * 3) for i in range(30)]
-
-
-def _mix_das_coletas(coletas: list[Coleta]) -> list[dict]:
-    if not coletas:
-        return MIX_PADRAO
-    contagem = Counter(c.material for c in coletas)
-    total = sum(contagem.values())
-    return [
-        {"material": material, "percent": round(qtd * 100 / total)}
-        for material, qtd in contagem.most_common()
-    ]
+PERIODOS = (7, 30, 90)
 
 
 def _brl(valor: float) -> str:
     return f"R$ {valor:,.2f}".replace(",", "~").replace(".", ",").replace("~", ".")
 
 
-def _hoje(coletas: list[Coleta]) -> int:
-    inicio = dt.datetime.now(dt.timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
-    return sum(1 for c in coletas if (c.created_at.replace(tzinfo=dt.timezone.utc) if c.created_at.tzinfo is None else c.created_at) >= inicio)
+def _kg_texto(valor: float) -> str:
+    casas = 0 if valor >= 100 else 1
+    return f"{valor:,.{casas}f}".replace(",", "~").replace(".", ",").replace("~", ".") + " kg"
+
+
+def _valor_do_lote(coletas: list[Coleta], precos: dict[str, float]) -> float:
+    return sum(est.peso_kg(c) * precos.get(c.material, 0) for c in coletas)
 
 
 @router.get("/dashboard")
@@ -49,35 +31,40 @@ def dashboard(
     atual: Usuario = Depends(usuario_atual),
 ):
     coop = coop_do_escopo(atual, cooperativa_id)
-    consulta_coletas = select(Coleta)
-    consulta_correcoes = select(Correcao)
     precos = {c.id: c.base_price for c in session.exec(select(Categoria)).all()}
     if coop is not None:
-        consulta_coletas = consulta_coletas.where(Coleta.cooperativa_id == coop)
-        consulta_correcoes = consulta_correcoes.where(Correcao.cooperativa_id == coop)
         # preço-base que a própria cooperativa definiu
         for p in session.exec(select(PrecoBase).where(PrecoBase.cooperativa_id == coop)).all():
             precos[p.categoria_id] = p.base_price
-    coletas = session.exec(consulta_coletas).all()
-    correcoes = session.exec(consulta_correcoes).all()
 
-    itens = len(coletas)
-    taxa = (len(correcoes) / itens * 100) if itens else 0.0
+    coletas = est.recentes(session, Coleta, coop, max(PERIODOS))
+    correcoes = est.recentes(session, Correcao, coop, 2 * 30)
 
-    mix = _mix_das_coletas(coletas)
-    valor_lote = sum(TOTAL_KG["30"] * m["percent"] / 100 * precos.get(m["material"], 0) for m in mix)
+    c30, c30_antes = est.na_janela(coletas, 30), est.na_janela(coletas, 30, 30)
+    k30, k30_antes = est.na_janela(correcoes, 30), est.na_janela(correcoes, 30, 30)
+    kg30, kg30_antes = est.kg_total(c30), est.kg_total(c30_antes)
+    valor30, valor30_antes = _valor_do_lote(c30, precos), _valor_do_lote(c30_antes, precos)
+    taxa = len(k30) * 100 / len(c30) if c30 else 0.0
+    taxa_antes = len(k30_antes) * 100 / len(c30_antes) if c30_antes else None
 
     kpis = [
-        {"id": "volume", "label": "VOLUME TOTAL COLETADO", "value": f"{TOTAL_KG['30']} kg", "delta": "+12.4%"},
-        {"id": "valor", "label": "VALOR ESTIMADO DO LOTE", "value": _brl(valor_lote), "delta": "+8.3%", "highlight": True},
-        {"id": "itens", "label": "ITENS CLASSIFICADOS", "value": f"{itens:,}".replace(",", "."), "delta": "+15.1%"},
-        {"id": "correcao", "label": "TAXA DE CORREÇÃO", "value": f"{taxa:.1f}%".replace(".", ","), "delta": "-1.2%"},
+        {"id": "volume", "label": "VOLUME TOTAL COLETADO", "value": _kg_texto(kg30), "delta": est.variacao(kg30, kg30_antes)},
+        {"id": "valor", "label": "VALOR ESTIMADO DO LOTE", "value": _brl(valor30), "delta": est.variacao(valor30, valor30_antes), "highlight": True},
+        {"id": "itens", "label": "ITENS CLASSIFICADOS", "value": f"{len(c30):,}".replace(",", "."), "delta": est.variacao(len(c30), len(c30_antes))},
+        {
+            "id": "correcao",
+            "label": "TAXA DE CORREÇÃO",
+            "value": f"{taxa:.1f}%".replace(".", ","),
+            "delta": "—" if taxa_antes is None else f"{taxa - taxa_antes:+.1f} pp".replace(".", ","),
+        },
     ]
 
+    por_periodo = {str(d): est.na_janela(coletas, d) for d in PERIODOS}
     return {
         "kpis": kpis,
-        "mix": mix,
-        "dailyKg": DAILY_KG,
-        "totalKg": TOTAL_KG,
-        "itemsToday": _hoje(coletas),
+        "mix": est.mix_por_peso(c30),
+        "mixPorPeriodo": {d: est.mix_por_peso(lista) for d, lista in por_periodo.items()},
+        "dailyKg": est.kg_por_dia(c30, 30),
+        "totalKg": {d: est.kg_total(lista) for d, lista in por_periodo.items()},
+        "itemsToday": len(est.na_janela(coletas, 1)),
     }

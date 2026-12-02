@@ -1,14 +1,12 @@
-import secrets
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import Session, select
 
-from app.config import settings
 from app.database import get_session
 from app.deps import coop_do_escopo, exige_papel, usuario_atual
+from app.identidade import get_identidade
 from app.models import Cooperativa, Dispositivo, Usuario
 from app.schemas import NovoUsuarioIn, UsuarioPatch
-from app.security import hash_senha
+from app.security import gerar_senha_provisoria
 
 router = APIRouter(tags=["usuarios"])
 
@@ -16,7 +14,7 @@ PAPEIS_VALIDOS = {"gerente", "coordenador", "catador"}
 
 
 def para_front(u: Usuario) -> dict:
-    # nomes de campo iguais ao type CoopUser do front (src/mocks/gestao.ts)
+    # nomes de campo iguais ao type CoopUser do front (src/lib/dominio.ts)
     return {
         "id": u.login_id,
         "name": u.name,
@@ -55,9 +53,12 @@ def pode_criar(papel_requester: str, papel_alvo: str) -> bool:
     return False
 
 
-def criar_usuario_interno(session: Session, dados: NovoUsuarioIn, cooperativa_id: int) -> Usuario:
-    """Cria o usuário (sem commit). Também usado ao criar uma cooperativa nova."""
+def criar_usuario_interno(session: Session, dados: NovoUsuarioIn, cooperativa_id: int) -> tuple[Usuario, str]:
+    """Cria o usuário (sem commit) com uma senha provisória, que ele troca no primeiro
+    acesso. Devolve o usuário e a senha, que só existe em texto aqui.
+    Também usado ao criar uma cooperativa nova."""
     login_id = proximo_login_id(session, dados.role)
+    provisoria = gerar_senha_provisoria()
     novo = Usuario(
         login_id=login_id,
         name=dados.name.strip(),
@@ -65,12 +66,14 @@ def criar_usuario_interno(session: Session, dados: NovoUsuarioIn, cooperativa_id
         phone=dados.phone.strip() or None,
         role=dados.role,
         active=True,
-        senha_hash=hash_senha(settings.seed_password),
+        senha_hash="",
+        trocar_senha=True,
         cooperativa_id=cooperativa_id,
     )
+    get_identidade().criar(novo, provisoria)
     session.add(novo)
     session.flush()
-    return novo
+    return novo, provisoria
 
 
 def vincular_catador(session: Session, device_id: int, catador_id: str | None) -> None:
@@ -131,13 +134,13 @@ def criar_usuario(
         if lixeira is None or lixeira.cooperativa_id != coop:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Dispositivo inválido")
 
-    novo = criar_usuario_interno(session, dados, coop)
+    novo, provisoria = criar_usuario_interno(session, dados, coop)
     if lixeira is not None:
         vincular_catador(session, lixeira.id, novo.login_id)
 
     session.commit()
     session.refresh(novo)
-    return para_front(novo)
+    return {**para_front(novo), "senhaProvisoria": provisoria}
 
 
 @router.patch("/usuarios/{login_id}")
@@ -192,8 +195,9 @@ def redefinir_senha(
     if atual.role == "coordenador" and usuario.role != "catador":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Seu perfil não pode redefinir esse usuário")
 
-    provisoria = secrets.token_urlsafe(6)[:8]
-    usuario.senha_hash = hash_senha(provisoria)
+    provisoria = gerar_senha_provisoria()
+    get_identidade().definir_senha(usuario, provisoria)
+    usuario.trocar_senha = True
     session.add(usuario)
     session.commit()
     return {"ok": True, "senha": provisoria}

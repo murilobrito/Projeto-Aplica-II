@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 
 from sqlalchemy import inspect, text
+from sqlalchemy.pool import NullPool
 from sqlmodel import Session, SQLModel, create_engine
 
 from app.config import settings
@@ -17,11 +18,14 @@ def _resolver_url(url: str) -> str:
 url = _resolver_url(settings.database_url)
 sqlite = url.startswith("sqlite")
 
+opcoes_pool = {"poolclass": NullPool} if settings.serverless and not sqlite else {}
+
 engine = create_engine(
     url,
     echo=False,
     connect_args={"check_same_thread": False} if sqlite else {},
     pool_pre_ping=not sqlite,  # o banco gerenciado derruba conexões ociosas; revalida antes de usar
+    **opcoes_pool,  # serverless: abre e fecha a conexão a cada requisição, sem acumular no pooler do Supabase
 )
 
 
@@ -41,6 +45,10 @@ _COLUNAS_NOVAS = [
     ("dispositivo", "cooperativa_id", "INTEGER REFERENCES cooperativa(id)"),
     ("coleta", "cooperativa_id", "INTEGER REFERENCES cooperativa(id)"),
     ("correcao", "cooperativa_id", "INTEGER REFERENCES cooperativa(id)"),
+    ("usuario", "auth_id", "VARCHAR"),
+    ("usuario", "trocar_senha", "BOOLEAN DEFAULT FALSE"),
+    ("usuario", "criado_em", "TIMESTAMP"),
+    ("coleta", "peso_kg", "DOUBLE PRECISION"),
 ]
 
 
@@ -51,6 +59,10 @@ def migrar() -> None:
             existentes = {c["name"] for c in insp.get_columns(tabela)}
             if coluna not in existentes:
                 con.execute(text(f"ALTER TABLE {tabela} ADD COLUMN {coluna} {tipo}"))
+        con.execute(text("UPDATE usuario SET trocar_senha = FALSE WHERE trocar_senha IS NULL"))
+        # quem já existia entra no sistema "agora": é a data mais honesta que o banco tem
+        con.execute(text("UPDATE usuario SET criado_em = CURRENT_TIMESTAMP WHERE criado_em IS NULL"))
+        con.execute(text("CREATE INDEX IF NOT EXISTS ix_usuario_auth_id ON usuario (auth_id)"))
 
         # Tudo o que já existia pertencia à (única) cooperativa antiga.
         primeira = con.execute(text("SELECT MIN(id) FROM cooperativa")).scalar()

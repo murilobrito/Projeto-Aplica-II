@@ -60,11 +60,11 @@ export function NovaCooperativaPage() {
                 <dd className="font-bold text-ink">{criada.gerente.email}</dd>
               </>
             )}
-            <dt className="text-ink-muted">Senha inicial</dt>
+            <dt className="text-ink-muted">Senha provisória</dt>
             <dd className="font-bold text-ink">{criada.senhaInicial}</dd>
           </dl>
           <p className="rounded-xl bg-offline-bg p-3 text-xs font-medium text-offline">
-            Passe estes dados ao gerente agora: ainda não existe recuperação de senha, e esta tela não aparece de novo.
+            Passe estes dados ao gerente agora: esta tela não aparece de novo. No primeiro acesso ele cria a senha definitiva.
           </p>
         </Card>
 

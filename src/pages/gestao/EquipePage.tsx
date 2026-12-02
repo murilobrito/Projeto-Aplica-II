@@ -3,21 +3,28 @@ import { ChevronRight } from 'lucide-react'
 import { Avatar } from '../../components/Avatar'
 import { Badge } from '../../components/Badge'
 import { Card } from '../../components/Card'
+import { EstadoCarga } from '../../components/EstadoCarga'
 import { useGestao } from '../../gestao/GestaoContext'
-import { int } from '../../lib/format'
-import { CATADOR_STATS, deviceShort } from '../../mocks/gestao'
+import { apiEquipe } from '../../lib/api'
+import { deviceShort } from '../../lib/dominio'
+import { int, kg, percentual } from '../../lib/format'
+import { useCarregar } from '../../lib/useCarregar'
 
 export function EquipePage() {
   const { users, devices } = useGestao()
+  const { dados: stats, erro, recarregar } = useCarregar(apiEquipe)
+
+  if (!stats) return <EstadoCarga erro={erro} onTentar={recarregar} />
+
   const catadores = users
     .filter((u) => u.role === 'catador')
-    .sort((a, b) => Number(b.active) - Number(a.active) || (CATADOR_STATS[b.id]?.kg ?? 0) - (CATADOR_STATS[a.id]?.kg ?? 0))
+    .sort((a, b) => Number(b.active) - Number(a.active) || (stats[b.id]?.kg ?? 0) - (stats[a.id]?.kg ?? 0))
 
   const ativos = catadores.filter((c) => c.active)
-  const maxKg = Math.max(1, ...ativos.map((c) => CATADOR_STATS[c.id]?.kg ?? 0))
-  const totalItems = ativos.reduce((sum, c) => sum + (CATADOR_STATS[c.id]?.items ?? 0), 0)
-  const totalCorrections = ativos.reduce((sum, c) => sum + (CATADOR_STATS[c.id]?.corrections ?? 0), 0)
-  const accuracy = totalItems ? (1 - totalCorrections / totalItems) * 100 : 0
+  const maxKg = Math.max(1, ...ativos.map((c) => stats[c.id]?.kg ?? 0))
+  const totalItems = ativos.reduce((sum, c) => sum + (stats[c.id]?.items ?? 0), 0)
+  const totalCorrections = ativos.reduce((sum, c) => sum + (stats[c.id]?.corrections ?? 0), 0)
+  const accuracy = totalItems ? Math.max(0, (1 - totalCorrections / totalItems) * 100) : null
 
   return (
     <div className="flex flex-col gap-4">
@@ -33,13 +40,13 @@ export function EquipePage() {
         </Card>
         <div className="rounded-2xl border border-brand bg-brand-light p-4">
           <p className="text-[11px] font-medium uppercase text-brand">Precisão média</p>
-          <p className="mt-1 text-xl font-extrabold text-ink">{accuracy.toFixed(1).replace('.', ',')}%</p>
+          <p className="mt-1 text-xl font-extrabold text-ink">{percentual(accuracy)}</p>
         </div>
       </div>
 
       <ul className="grid gap-3 lg:grid-cols-2">
         {catadores.map((c) => {
-          const s = CATADOR_STATS[c.id]
+          const s = stats[c.id]
           const device = devices.find((d) => d.catadorId === c.id)
           return (
             <li key={c.id}>
@@ -64,10 +71,10 @@ export function EquipePage() {
                       </div>
                       <div className="mt-2 flex justify-between text-xs text-ink-muted">
                         <span>
-                          <b className="text-ink">{int(s.kg)} kg</b> · {int(s.items)} itens
+                          <b className="text-ink">{kg(s.kg)}</b> · {int(s.items)} itens
                         </span>
                         <span>
-                          Precisão <b className="text-ink">{s.accuracy.toFixed(1).replace('.', ',')}%</b>
+                          Precisão <b className="text-ink">{percentual(s.accuracy)}</b>
                         </span>
                       </div>
                     </>

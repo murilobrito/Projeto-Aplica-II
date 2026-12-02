@@ -14,7 +14,10 @@ class Usuario(SQLModel, table=True):
     phone: str | None = None
     role: str  # admin | gerente | coordenador | catador
     active: bool = True
-    senha_hash: str
+    senha_hash: str  # vazio quando a senha mora no Supabase Auth
+    auth_id: str | None = Field(default=None, index=True)  # id do usuário no Supabase Auth
+    trocar_senha: bool = False  # senha provisória: precisa ser trocada no primeiro acesso
+    criado_em: dt.datetime | None = Field(default_factory=agora)
     # Cooperativa a que pertence. Nulo só para o admin da plataforma (equipe EcoTriall).
     cooperativa_id: int | None = Field(default=None, foreign_key="cooperativa.id", index=True)
 
@@ -39,6 +42,8 @@ class Coleta(SQLModel, table=True):
     title: str
     confidence: int  # 1–5 (as bolinhas do app)
     quality: float | None = None  # diferencial do 2º semestre; nulo por enquanto
+    # Sem balança no MVP, nulo: vale o peso médio do material (app/estatisticas.py).
+    peso_kg: float | None = None
     foto_path: str | None = None
     model_version: str | None = None
     catador_id: str | None = Field(default=None, foreign_key="usuario.login_id")

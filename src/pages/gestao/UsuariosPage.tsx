@@ -9,7 +9,7 @@ import { Badge } from '../../components/Badge'
 import { Card } from '../../components/Card'
 import { useGestao } from '../../gestao/GestaoContext'
 import { apiRedefinirSenha } from '../../lib/api'
-import { deviceShort } from '../../mocks/gestao'
+import { deviceShort } from '../../lib/dominio'
 
 export function UsuariosPage() {
   const { user } = useAuth()
@@ -45,7 +45,7 @@ export function UsuariosPage() {
       {reset && (
         <div className="rounded-xl bg-brand-light p-3 text-sm text-ink">
           Senha provisória de <span className="font-extrabold">{reset.nome}</span>:{' '}
-          <span className="font-extrabold">{reset.senha}</span>. Repasse e peça para a pessoa trocar no primeiro acesso.
+          <span className="font-extrabold">{reset.senha}</span>. Repasse a senha: no primeiro acesso a pessoa vai criar uma nova.
           <button onClick={() => setReset(null)} className="ml-2 font-bold text-brand underline">
             ok
           </button>

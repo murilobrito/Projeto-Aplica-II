@@ -8,26 +8,28 @@ import { BackHeader } from '../../components/BackHeader'
 import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
+import { EstadoCarga } from '../../components/EstadoCarga'
 import { useGestao } from '../../gestao/GestaoContext'
-import { int } from '../../lib/format'
+import { apiEquipe } from '../../lib/api'
+import { int, kg, percentual } from '../../lib/format'
 import { MATERIALS } from '../../lib/materials'
-import { CATADOR_STATS } from '../../mocks/gestao'
+import { useCarregar } from '../../lib/useCarregar'
 import { AssignDeviceSheet } from './VinculoSheets'
-
-const WEEK = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D']
 
 export function CatadorDetalhePage() {
   const { catadorId } = useParams()
   const { user } = useAuth()
   const { users, devices } = useGestao()
   const [assigning, setAssigning] = useState(false)
+  const { dados: equipe, erro, recarregar } = useCarregar(apiEquipe)
 
   const catador = users.find((u) => u.id === catadorId && u.role === 'catador')
   if (!user) return null
   if (!catador) return <Navigate to="/gestao/equipe" replace />
+  if (!equipe) return <EstadoCarga erro={erro} onTentar={recarregar} />
 
-  // catador recém-criado ainda não tem histórico
-  const stats = CATADOR_STATS[catador.id] ?? { kg: 0, items: 0, accuracy: 0, corrections: 0, weekKg: [0, 0, 0, 0, 0, 0, 0], mix: [] }
+  const stats = equipe[catador.id]
+  if (!stats) return <Navigate to="/gestao/equipe" replace />
   const device = devices.find((d) => d.catadorId === catador.id)
   const maxWeek = Math.max(1, ...stats.weekKg)
 
@@ -48,9 +50,9 @@ export function CatadorDetalhePage() {
 
       <div className="grid grid-cols-2 gap-3">
         {[
-          ['Volume (30 dias)', `${int(stats.kg)} kg`],
+          ['Volume (30 dias)', kg(stats.kg)],
           ['Itens classificados', int(stats.items)],
-          ['Precisão', `${stats.accuracy.toFixed(1).replace('.', ',')}%`],
+          ['Precisão', percentual(stats.accuracy)],
           ['Correções', int(stats.corrections)],
         ].map(([label, value]) => (
           <Card key={label}>
@@ -66,7 +68,7 @@ export function CatadorDetalhePage() {
           {stats.weekKg.map((v, i) => (
             <div key={i} className="flex flex-1 flex-col items-center gap-1">
               <div className="w-full rounded-t-md bg-brand" style={{ height: `${(v / maxWeek) * 100}%`, minHeight: v ? 4 : 0 }} />
-              <span className="text-[10px] font-bold text-ink-subtle">{WEEK[i]}</span>
+              <span className="text-[10px] font-bold text-ink-subtle">{stats.weekDays[i]}</span>
             </div>
           ))}
         </div>

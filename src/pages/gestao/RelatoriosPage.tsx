@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Download, Printer } from 'lucide-react'
 import { Card } from '../../components/Card'
+import { EstadoCarga } from '../../components/EstadoCarga'
 import { FilterChips } from '../../components/FilterChips'
 import { useGestao } from '../../gestao/GestaoContext'
-import { apiDashboard, type DashboardData } from '../../lib/api'
+import { apiDashboard, type PeriodoDias } from '../../lib/api'
 import { brl, int, kg } from '../../lib/format'
 import { MATERIALS } from '../../lib/materials'
-import { MIX, TOTAL_KG } from '../../mocks/gestao'
+import { useCarregar } from '../../lib/useCarregar'
 
-type Periodo = '7' | '30' | '90'
+type Periodo = PeriodoDias
 
 const PERIODOS: { value: Periodo; label: string }[] = [
   { value: '7', label: '7 dias' },
@@ -19,23 +20,16 @@ const PERIODOS: { value: Periodo; label: string }[] = [
 export function RelatoriosPage() {
   const { categories, coop } = useGestao()
   const [periodo, setPeriodo] = useState<Periodo>('30')
-  const [data, setData] = useState<DashboardData | null>(null)
+  const { dados: data, erro, recarregar } = useCarregar(apiDashboard)
 
-  useEffect(() => {
-    let ativo = true
-    apiDashboard().then((d) => ativo && setData(d)).catch(() => {})
-    return () => {
-      ativo = false
-    }
-  }, [])
+  if (!data) return <EstadoCarga erro={erro} onTentar={recarregar} />
 
-  const mix = data?.mix ?? MIX
-  const totalKg = (data?.totalKg ?? TOTAL_KG)[periodo]
+  const mix = data.mixPorPeriodo[periodo]
+  const totalKg = data.totalKg[periodo]
 
   const linhas = mix.map((m) => {
-    const peso = (totalKg * m.percent) / 100
     const preco = categories.find((c) => c.id === m.material)?.basePrice ?? 0
-    return { material: m.material, percent: m.percent, peso, preco, valor: peso * preco }
+    return { material: m.material, percent: m.percent, peso: m.kg, preco, valor: m.kg * preco }
   })
   const valorTotal = linhas.reduce((soma, l) => soma + l.valor, 0)
 
@@ -143,7 +137,8 @@ export function RelatoriosPage() {
       </Card>
 
       <p className="text-xs text-ink-subtle">
-        Valores estimados a partir do mix coletado e do preço base de cada material, ajustável em Configurações.
+        Ainda não há balança: o peso é estimado pelo peso médio de cada material por item classificado, e o valor
+        pelo preço base de cada material, ajustável em Configurações.
       </p>
     </div>
   )

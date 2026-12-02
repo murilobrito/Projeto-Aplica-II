@@ -1,11 +1,13 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
+from sqlalchemy import func, or_
 from sqlmodel import Session, select
 
 from app.database import get_session
-from app.deps import usuario_atual
+from app.deps import usuario_atual, usuario_livre
+from app.identidade import get_identidade
 from app.models import Cooperativa, Usuario
-from app.schemas import LoginIn, LoginOut, PerfilPatch, TrocarSenhaIn, UserOut
-from app.security import conferir_senha, criar_token, hash_senha
+from app.schemas import LoginIn, LoginOut, PerfilPatch, RefreshIn, RefreshOut, TrocarSenhaIn, UserOut
+from app.security import erro_de_politica
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -19,34 +21,61 @@ def para_userout(u: Usuario, session: Session) -> UserOut:
         role=u.role,
         cooperativaId=u.cooperativa_id,
         cooperativa=coop.razao if coop else None,
+        precisaTrocarSenha=u.trocar_senha,
+        phone=u.phone,
+        criadoEm=u.criado_em,
     )
 
 
 @router.post("/login", response_model=LoginOut)
 def login(dados: LoginIn, session: Session = Depends(get_session)):
     ident = dados.identifier.strip().lower()
-    usuarios = session.exec(select(Usuario)).all()
-    usuario = next(
-        (u for u in usuarios if (u.email or "").lower() == ident or u.login_id.lower() == ident),
-        None,
-    )
-    if usuario is None or not usuario.active or not conferir_senha(dados.password, usuario.senha_hash):
+    candidatos = session.exec(
+        select(Usuario).where(or_(func.lower(Usuario.login_id) == ident, func.lower(Usuario.email) == ident))
+    ).all()
+
+    identidade = get_identidade()
+    usuario = sessao = None
+    # o e-mail de contato não é único: tenta cada cadastro que o usa até a senha bater
+    for candidato in candidatos:
+        if not candidato.active:
+            continue
+        sessao = identidade.entrar(candidato, dados.password)
+        if sessao:
+            usuario = candidato
+            break
+    if usuario is None or sessao is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="E-mail/ID ou senha incorretos",
         )
+
     coop = session.get(Cooperativa, usuario.cooperativa_id) if usuario.cooperativa_id else None
     if coop is not None and not coop.ativa:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Cooperativa desativada. Fale com a equipe EcoTriall.",
         )
-    token = criar_token(usuario.login_id, usuario.role)
-    return LoginOut(user=para_userout(usuario, session), token=token)
+    return LoginOut(user=para_userout(usuario, session), token=sessao.token, refreshToken=sessao.refresh_token)
+
+
+@router.post("/refresh", response_model=RefreshOut)
+def renovar_sessao(dados: RefreshIn):
+    """Troca o refresh token por um access token novo (o Supabase expira o access em ~1h)."""
+    sessao = get_identidade().renovar(dados.refreshToken)
+    if sessao is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sessão expirada. Entre novamente.")
+    return RefreshOut(token=sessao.token, refreshToken=sessao.refresh_token)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def sair(authorization: str | None = Header(default=None)):
+    if authorization and authorization.lower().startswith("bearer "):
+        get_identidade().encerrar(authorization.split(" ", 1)[1].strip())
 
 
 @router.get("/me", response_model=UserOut)
-def me(usuario: Usuario = Depends(usuario_atual), session: Session = Depends(get_session)):
+def me(usuario: Usuario = Depends(usuario_livre), session: Session = Depends(get_session)):
     return para_userout(usuario, session)
 
 
@@ -73,14 +102,20 @@ def atualizar_perfil(
 @router.patch("/senha")
 def trocar_senha(
     dados: TrocarSenhaIn,
-    usuario: Usuario = Depends(usuario_atual),
+    usuario: Usuario = Depends(usuario_livre),
     session: Session = Depends(get_session),
 ):
-    if not conferir_senha(dados.senha_atual, usuario.senha_hash):
+    identidade = get_identidade()
+    if not identidade.conferir_senha(usuario, dados.senha_atual):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Senha atual incorreta")
-    if len(dados.nova_senha) < 6:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "A nova senha precisa ter ao menos 6 caracteres")
-    usuario.senha_hash = hash_senha(dados.nova_senha)
+    if dados.nova_senha == dados.senha_atual:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "A nova senha precisa ser diferente da atual")
+    problema = erro_de_politica(dados.nova_senha)
+    if problema:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, problema)
+
+    identidade.definir_senha(usuario, dados.nova_senha)
+    usuario.trocar_senha = False
     session.add(usuario)
     session.commit()
     return {"ok": True}

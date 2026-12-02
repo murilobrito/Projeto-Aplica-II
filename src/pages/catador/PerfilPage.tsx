@@ -8,7 +8,7 @@ import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Input } from '../../components/Input'
 import { apiTrocarSenha } from '../../lib/api'
-import { AFFILIATION } from '../../mocks/catador'
+import { erroDeSenha } from '../../lib/senha'
 
 export function PerfilPage() {
   const { user, logout } = useAuth()
@@ -20,8 +20,9 @@ export function PerfilPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (newPassword.length < 6) {
-      setMessage({ type: 'error', text: 'A nova senha precisa ter pelo menos 6 caracteres' })
+    const problema = erroDeSenha(newPassword)
+    if (problema) {
+      setMessage({ type: 'error', text: problema })
       return
     }
     try {
@@ -54,8 +55,12 @@ export function PerfilPage() {
             <Users size={18} />
           </span>
           <div>
-            <p className="font-bold text-ink">{AFFILIATION.coop}</p>
-            <p className="text-xs text-ink-muted">{AFFILIATION.since}</p>
+            <p className="font-bold text-ink">{user.cooperativa ?? 'Sem cooperativa'}</p>
+            {user.criadoEm && (
+              <p className="text-xs text-ink-muted">
+                No sistema desde {new Date(user.criadoEm).toLocaleDateString('pt-BR')}
+              </p>
+            )}
           </div>
         </div>
       </Card>

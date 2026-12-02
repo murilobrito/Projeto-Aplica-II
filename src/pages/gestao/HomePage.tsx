@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import {
   BatteryLow,
@@ -13,30 +13,27 @@ import { useAuth } from '../../auth/AuthContext'
 import { can } from '../../auth/permissions'
 import { ROLE_LABEL } from '../../auth/roles'
 import { Card } from '../../components/Card'
+import { EstadoCarga } from '../../components/EstadoCarga'
 import { useGestao } from '../../gestao/GestaoContext'
 import { apiCorrecoes, apiDashboard } from '../../lib/api'
 import { formatToday } from '../../lib/date'
-import { CORRECTIONS, ITEMS_TODAY, deviceShort, type Correction } from '../../mocks/gestao'
+import { deviceShort } from '../../lib/dominio'
+import { useCarregar } from '../../lib/useCarregar'
 
 type Atencao = { id: string; texto: string; detalhe: string; to: string; icon: ReactNode }
 
 export function GestaoHomePage() {
   const { user } = useAuth()
   const { devices, users } = useGestao()
-  const [itens, setItens] = useState<number | null>(null)
-  const [correcoes, setCorrecoes] = useState<Correction[]>(CORRECTIONS)
-
-  useEffect(() => {
-    let ativo = true
-    apiDashboard().then((d) => { if (ativo) setItens(d.itemsToday) }).catch(() => {})
-    apiCorrecoes().then((c) => { if (ativo && c.length) setCorrecoes(c) }).catch(() => {})
-    return () => {
-      ativo = false
-    }
-  }, [])
+  const { dados, erro, recarregar } = useCarregar(async () => {
+    const [dashboard, correcoes] = await Promise.all([apiDashboard(), apiCorrecoes()])
+    return { itens: dashboard.itemsToday, correcoes }
+  })
 
   if (!user) return null
+  if (!dados) return <EstadoCarga erro={erro} onTentar={recarregar} />
 
+  const { itens, correcoes } = dados
   const online = devices.filter((d) => d.active).length
   const catadoresAtivos = users.filter((u) => u.role === 'catador' && u.active).length
   const correcoesHoje = correcoes.filter((c) => c.ageDays === 0).length
@@ -101,7 +98,7 @@ export function GestaoHomePage() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Card>
           <p className="text-[11px] font-medium uppercase text-ink-muted">Itens hoje</p>
-          <p className="mt-1 text-xl font-extrabold text-ink">{itens ?? ITEMS_TODAY} un</p>
+          <p className="mt-1 text-xl font-extrabold text-ink">{itens} un</p>
         </Card>
         <div className="rounded-2xl border border-brand bg-brand-light p-4">
           <p className="text-[11px] font-medium uppercase text-brand">Lixeiras online</p>
@@ -152,6 +149,7 @@ export function GestaoHomePage() {
             </Link>
           </div>
           <Card className="!p-0">
+            {correcoes.length === 0 && <p className="px-4 py-3 text-sm text-ink-muted">Nenhuma correção registrada ainda.</p>}
             <ul className="divide-y divide-black/5">
               {correcoes.slice(0, 4).map((c) => (
                 <li key={c.id} className="flex items-center gap-3 px-4 py-3">

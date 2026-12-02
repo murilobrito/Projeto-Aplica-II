@@ -1,8 +1,7 @@
-import datetime as dt
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import Session, select
 
+from app import estatisticas as est
 from app.database import get_session
 from app.deps import coop_do_escopo, usuario_atual, usuario_opcional
 from app.materiais import MATERIAIS, material_valido
@@ -26,7 +25,12 @@ def registrar_correcao(
             detail="Material inválido (use: plastico, papel, metal, vidro, organico, outros)",
         )
 
-    coop = usuario.cooperativa_id if usuario else None
+    # Sem login (demonstração) não há de quem registrar: a rota é aberta e uma correção
+    # sem cooperativa não serve nem para as métricas nem para o re-treino.
+    if usuario is None:
+        return {"ok": True, "id": None}
+
+    coop = usuario.cooperativa_id
     device_id = dados.device_id
     if device_id is not None:
         lixeira = session.get(Dispositivo, device_id)
@@ -46,35 +50,12 @@ def registrar_correcao(
         title=dados.title,
         confidence=dados.confidence,
         device_id=device_id,
-        catador_id=usuario.login_id if usuario else None,
+        catador_id=usuario.login_id,
     )
     session.add(correcao)
     session.commit()
     session.refresh(correcao)
     return {"ok": True, "id": correcao.id}
-
-
-def _quando(criado: dt.datetime, agora: dt.datetime) -> str:
-    if criado.tzinfo is None:
-        criado = criado.replace(tzinfo=dt.timezone.utc)
-    minutos = int((agora - criado).total_seconds() // 60)
-    if minutos < 1:
-        return "Agora"
-    if minutos < 60:
-        return f"Há {minutos} min"
-    horas = minutos // 60
-    if horas < 24:
-        return "Há 1 hora" if horas == 1 else f"Há {horas} horas"
-    dias = (agora - criado).days
-    if dias == 1:
-        return "Ontem"
-    return f"Há {dias} dias"
-
-
-def _dias(criado: dt.datetime, agora: dt.datetime) -> int:
-    if criado.tzinfo is None:
-        criado = criado.replace(tzinfo=dt.timezone.utc)
-    return (agora - criado).days
 
 
 @router.get("")
@@ -83,13 +64,18 @@ def listar_correcoes(
     session: Session = Depends(get_session),
     atual: Usuario = Depends(usuario_atual),
 ):
-    """Formato igual ao type Correction do front (src/mocks/gestao.ts)."""
+    """Formato igual ao type Correction do front (src/lib/dominio.ts)."""
     coop = coop_do_escopo(atual, cooperativa_id)
-    agora = dt.datetime.now(dt.timezone.utc)
     consulta = select(Correcao).order_by(Correcao.created_at.desc())
+    consulta_lixeiras = select(Dispositivo)
+    consulta_usuarios = select(Usuario)
     if coop is not None:
         consulta = consulta.where(Correcao.cooperativa_id == coop)
+        consulta_lixeiras = consulta_lixeiras.where(Dispositivo.cooperativa_id == coop)
+        consulta_usuarios = consulta_usuarios.where(Usuario.cooperativa_id == coop)
     correcoes = session.exec(consulta).all()
+    dispositivos = {d.id: d for d in session.exec(consulta_lixeiras).all()}
+    usuarios = {u.login_id: u for u in session.exec(consulta_usuarios).all()}
 
     saida = []
     for c in correcoes:
@@ -106,7 +92,7 @@ def listar_correcoes(
             "to": MATERIAIS.get(c.material_corrigido, c.material_corrigido),
             "by": autor,
             "confidence": conf,
-            "when": _quando(c.created_at, agora),
-            "ageDays": _dias(c.created_at, agora),
+            "when": est.quando(c.created_at),
+            "ageDays": est.idade_em_dias(c.created_at),
         })
     return saida

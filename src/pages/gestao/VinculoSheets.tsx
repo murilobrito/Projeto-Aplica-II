@@ -4,7 +4,7 @@ import { Avatar } from '../../components/Avatar'
 import { Button } from '../../components/Button'
 import { Modal } from '../../components/Modal'
 import { useGestao } from '../../gestao/GestaoContext'
-import { deviceShort, type CoopUser, type Device } from '../../mocks/gestao'
+import { deviceShort, type CoopUser, type Device } from '../../lib/dominio'
 
 // Linha de opção (estilo "radio") usada nas duas telas de vínculo
 function Option({
