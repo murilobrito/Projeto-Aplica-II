@@ -6,7 +6,7 @@ import type { MaterialId } from './materials'
 export type User = {
   name: string
   loginId: string // ID de usuário (todo usuário tem)
-  email?: string | null // opcional: depende da configuração da cooperativa
+  email?: string | null // obrigatório no cadastro; contas antigas podem não ter
   phone?: string | null
   role: Role
   cooperativaId?: number | null // nulo para o admin (equipe EcoTriall)
@@ -58,7 +58,7 @@ export type CoopUser = {
   id: string // ID de usuário (login)
   name: string
   role: Role
-  email?: string | null // opcional (depende da cooperativa)
+  email?: string | null // obrigatório no cadastro; contas antigas podem não ter
   phone: string
   active: boolean // "excluir" = inativar (mantém o histórico)
   cooperativaId?: number | null

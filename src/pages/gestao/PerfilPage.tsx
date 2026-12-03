@@ -86,7 +86,7 @@ export function GestaoPerfilPage() {
       <form onSubmit={saveData} className="flex flex-col gap-4">
         <h2 className="font-extrabold text-ink">Dados Pessoais</h2>
         <Input label="Nome completo" name="name" value={name} onChange={(e) => setName(e.target.value)} required />
-        <Input label="E-mail institucional" name="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Input label="E-mail institucional" name="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         <Input label="Telefone de contato" name="phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
 
         <h2 className="mt-2 flex items-center gap-2 font-extrabold text-ink">

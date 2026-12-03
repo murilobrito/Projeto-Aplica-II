@@ -93,7 +93,7 @@ export function NovoUsuarioPage() {
         type="email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        placeholder="Sem e-mail, o acesso é só pelo ID"
+        required
       />
       <Input label="Telefone" name="phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required />
 
@@ -151,7 +151,7 @@ export function NovoUsuarioPage() {
 
       <div className="flex items-start gap-2 rounded-xl bg-brand-light p-3 text-sm text-brand">
         <Info size={18} className="mt-0.5 shrink-0" />
-        {`O registro é gerado automaticamente. Ao criar, você recebe uma senha provisória para repassar. ${firstName} entra pelo ${email.trim() ? 'ID ou e-mail' : 'ID'} e define a senha definitiva no primeiro acesso.`}
+        {`O registro é gerado automaticamente. Ao criar, você recebe uma senha provisória para repassar. ${firstName} entra pelo ID ou pelo e-mail e define a senha definitiva no primeiro acesso.`}
       </div>
 
       <Button type="submit" fullWidth>

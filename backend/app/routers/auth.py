@@ -7,7 +7,7 @@ from app.deps import usuario_atual, usuario_livre
 from app.identidade import get_identidade
 from app.models import Cooperativa, Usuario
 from app.schemas import LoginIn, LoginOut, PerfilPatch, RefreshIn, RefreshOut, TrocarSenhaIn, UserOut
-from app.security import erro_de_politica
+from app.security import erro_de_email, erro_de_politica
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -87,10 +87,12 @@ def atualizar_perfil(
 ):
     """Cada um edita os próprios dados de contato (nome, e-mail, telefone).
     Papel e cooperativa não mudam por aqui."""
+    if dados.email is not None and (erro := erro_de_email(dados.email)):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, erro)
     if dados.name is not None and dados.name.strip():
         usuario.name = dados.name.strip()
     if dados.email is not None:
-        usuario.email = dados.email.strip() or None
+        usuario.email = dados.email.strip()
     if dados.phone is not None:
         usuario.phone = dados.phone.strip() or None
     session.add(usuario)

@@ -6,7 +6,7 @@ from app.deps import coop_do_escopo, exige_papel, usuario_atual
 from app.identidade import get_identidade
 from app.models import Cooperativa, Dispositivo, Usuario
 from app.schemas import NovoUsuarioIn, UsuarioPatch
-from app.security import gerar_senha_provisoria
+from app.security import erro_de_email, gerar_senha_provisoria
 
 router = APIRouter(tags=["usuarios"])
 
@@ -57,12 +57,14 @@ def criar_usuario_interno(session: Session, dados: NovoUsuarioIn, cooperativa_id
     """Cria o usuário (sem commit) com uma senha provisória, que ele troca no primeiro
     acesso. Devolve o usuário e a senha, que só existe em texto aqui.
     Também usado ao criar uma cooperativa nova."""
+    if erro := erro_de_email(dados.email):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, erro)
     login_id = proximo_login_id(session, dados.role)
     provisoria = gerar_senha_provisoria()
     novo = Usuario(
         login_id=login_id,
         name=dados.name.strip(),
-        email=(dados.email or "").strip() or None,
+        email=dados.email.strip(),
         phone=dados.phone.strip() or None,
         role=dados.role,
         active=True,
@@ -170,7 +172,9 @@ def atualizar_usuario(
     if dados.phone is not None:
         usuario.phone = dados.phone.strip() or None
     if dados.email is not None:
-        usuario.email = dados.email.strip() or None
+        if erro := erro_de_email(dados.email):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, erro)
+        usuario.email = dados.email.strip()
 
     session.add(usuario)
     session.commit()

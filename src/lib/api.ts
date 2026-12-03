@@ -202,7 +202,7 @@ export function apiCatadores(): Promise<CoopUser[]> {
 export type NovoUsuarioPayload = {
   name: string
   role: string
-  email?: string
+  email: string
   phone: string
   device_id?: number | null
 }
@@ -312,7 +312,7 @@ export type NovaCoopPayload = {
   razao: string
   cnpj: string
   endereco: string
-  gerente: { name: string; email?: string; phone: string }
+  gerente: { name: string; email: string; phone: string }
 }
 
 export type NovaCoopResposta = {

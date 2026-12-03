@@ -1,6 +1,8 @@
 import datetime as dt
 
 from fastapi import APIRouter, Depends, HTTPException, status
+
+from app.security import erro_de_email
 from sqlalchemy import func
 from sqlmodel import Session, select
 
@@ -131,6 +133,8 @@ def criar_cooperativa(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Preencha razão social, CNPJ e endereço")
     if not dados.gerente.name.strip() or not dados.gerente.phone.strip():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Preencha nome e telefone do gerente")
+    if erro := erro_de_email(dados.gerente.email):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, erro)
     if any(c.cnpj == cnpj for c in session.exec(select(Cooperativa)).all()):
         raise HTTPException(status.HTTP_409_CONFLICT, "Já existe uma cooperativa com este CNPJ")
 

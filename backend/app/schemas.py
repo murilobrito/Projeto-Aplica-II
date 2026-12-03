@@ -59,7 +59,7 @@ class CorrecaoIn(BaseModel):
 class NovoUsuarioIn(BaseModel):
     name: str
     role: str  # gerente | coordenador | catador
-    email: str | None = None
+    email: str
     phone: str
     device_id: int | None = None  # vincular a este dispositivo (só catador)
     cooperativa_id: int | None = None  # só o admin informa; os demais herdam a própria
@@ -94,7 +94,7 @@ class CoopPatch(BaseModel):
 
 class GerenteIn(BaseModel):
     name: str
-    email: str | None = None
+    email: str
     phone: str
 
 

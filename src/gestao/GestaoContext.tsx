@@ -15,7 +15,7 @@ import {
 } from '../lib/api'
 import type { Category, Coop, CoopUser, Device, Item } from '../lib/dominio'
 
-export type NewUser = { name: string; role: Role; email?: string; phone: string; deviceId?: number | null }
+export type NewUser = { name: string; role: Role; email: string; phone: string; deviceId?: number | null }
 
 type Aviso = { texto: string; tipo: 'ok' | 'erro'; id: number }
 

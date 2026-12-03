@@ -1,4 +1,5 @@
 import datetime as dt
+import re
 import secrets
 import string
 
@@ -18,6 +19,17 @@ def erro_de_politica(senha: str) -> str | None:
         return "A nova senha pode ter no máximo 72 caracteres"
     if not any(c.isalpha() for c in senha) or not any(c.isdigit() for c in senha):
         return "A nova senha precisa ter letras e números"
+    return None
+
+
+_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def erro_de_email(email: str | None) -> str | None:
+    if not (email or "").strip():
+        return "Informe o e-mail"
+    if not _EMAIL.match(email.strip()) or len(email.strip()) > 254:
+        return "E-mail inválido"
     return None
 
 

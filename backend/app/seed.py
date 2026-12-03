@@ -18,10 +18,10 @@ USUARIOS = [
     ("RV-0001", "Ana Maria Castro", "gerente@ecotriall.com", "(11) 98765-4321", "gerente", True),
     ("RV-0002", "Carlos Santos", "coordenador@ecotriall.com", "(11) 97654-3210", "coordenador", True),
     ("RV-1024", "João Silva", "catador@ecotriall.com", "(11) 99123-4567", "catador", True),
-    ("RV-1025", "Marcos Lima", None, "(11) 99234-5678", "catador", True),
-    ("RV-1026", "Maria Oliveira", None, "(11) 99345-6789", "catador", True),
-    ("RV-1027", "Lucas Santos", None, "(11) 99456-7890", "catador", True),
-    ("RV-1028", "Juliana Santos", None, "(11) 99567-8901", "catador", False),
+    ("RV-1025", "Marcos Lima", "marcos.lima@ecotriall.com", "(11) 99234-5678", "catador", True),
+    ("RV-1026", "Maria Oliveira", "maria.oliveira@ecotriall.com", "(11) 99345-6789", "catador", True),
+    ("RV-1027", "Lucas Santos", "lucas.santos@ecotriall.com", "(11) 99456-7890", "catador", True),
+    ("RV-1028", "Juliana Santos", "juliana.santos@ecotriall.com", "(11) 99567-8901", "catador", False),
 ]
 
 DISPOSITIVOS = [
@@ -132,7 +132,7 @@ def _seed_cooperativa2(session: Session) -> None:
     session.flush()
     senha = _senha_do_seed()
     session.add(Usuario(login_id="RV-0003", name="Beatriz Nunes", email="gerente2@ecotriall.com", phone="(19) 98888-1111", role="gerente", active=True, senha_hash=senha, cooperativa_id=coop.id))
-    session.add(Usuario(login_id="RV-1030", name="Paulo Souza", email=None, phone="(19) 97777-2222", role="catador", active=True, senha_hash=senha, cooperativa_id=coop.id))
+    session.add(Usuario(login_id="RV-1030", name="Paulo Souza", email="paulo.souza@ecotriall.com", phone="(19) 97777-2222", role="catador", active=True, senha_hash=senha, cooperativa_id=coop.id))
     session.flush()
     session.add(Dispositivo(id=5, name="Lixeira Inteligente #01", location="Galpão Central", active=True, catador_id="RV-1030", battery=88, signal="Excelente", last_activity="Há 6 min", cooperativa_id=coop.id))
     session.flush()
