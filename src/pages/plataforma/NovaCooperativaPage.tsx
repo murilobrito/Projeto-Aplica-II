@@ -97,7 +97,7 @@ export function NovaCooperativaPage() {
           Toda cooperativa nasce com um gerente. É ele quem cadastra o restante da equipe.
         </p>
         <Input label="Nome completo" name="gerente-nome" value={gNome} onChange={(e) => setGNome(e.target.value)} required />
-        <Input label="E-mail (opcional)" name="gerente-email" type="email" value={gEmail} onChange={(e) => setGEmail(e.target.value)} />
+        <Input label="E-mail" name="gerente-email" type="email" value={gEmail} onChange={(e) => setGEmail(e.target.value)} />
         <Input label="Telefone" name="gerente-telefone" type="tel" value={gTelefone} onChange={(e) => setGTelefone(e.target.value)} required />
 
         {erro && (

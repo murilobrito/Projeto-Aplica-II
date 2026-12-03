@@ -88,7 +88,7 @@ export function NovoUsuarioPage() {
 
       <Input label="Nome completo" name="name" value={name} onChange={(e) => setName(e.target.value)} required />
       <Input
-        label="E-mail (opcional)"
+        label="E-mail"
         name="email"
         type="email"
         value={email}

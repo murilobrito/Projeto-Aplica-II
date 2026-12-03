@@ -78,7 +78,7 @@ export function GestaoHomePage() {
     },
     can(user.role, 'dispositivos:vincular') && {
       to: '/gestao/dispositivos',
-      label: 'Vincular lixeira',
+      label: 'Lixeiras',
       icon: HardDrive,
     },
     { to: '/gestao/relatorios', label: 'Gerar relatório', icon: FileText },
