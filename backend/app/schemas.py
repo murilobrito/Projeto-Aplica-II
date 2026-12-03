@@ -119,4 +119,4 @@ class TrocarSenhaIn(BaseModel):
 class NovoDispositivoIn(BaseModel):
     name: str
     location: str
-    cooperativa_id: int | None = None  # só o admin informa; o gerente usa a própria
+    cooperativa_id: int | None = None  # a cooperativa que vai receber a lixeira

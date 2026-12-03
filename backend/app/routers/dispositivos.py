@@ -74,23 +74,19 @@ def listar_dispositivos(
 def criar_dispositivo(
     dados: NovoDispositivoIn,
     session: Session = Depends(get_session),
-    atual: Usuario = Depends(exige_papel("admin", "gerente")),
+    _: Usuario = Depends(exige_papel("admin")),
 ):
-    """Cria uma lixeira na cooperativa. O gerente cria na própria; o admin informa qual."""
-    if atual.role == "admin":
-        if dados.cooperativa_id is None or session.get(Cooperativa, dados.cooperativa_id) is None:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Informe a cooperativa")
-        coop = dados.cooperativa_id
-    else:
-        coop = coop_do_escopo(atual)
+    """Cadastrar uma lixeira e associá-la a uma cooperativa é trabalho da equipe EcoTriall.
+    Devolve a lista de todas as lixeiras, já atualizada."""
+    if dados.cooperativa_id is None or session.get(Cooperativa, dados.cooperativa_id) is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Informe a cooperativa")
     nome, local = dados.name.strip(), dados.location.strip()
     if not nome or not local:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Informe nome e localização")
 
-    novo = Dispositivo(name=nome, location=local, active=True, cooperativa_id=coop)
-    session.add(novo)
+    session.add(Dispositivo(name=nome, location=local, active=True, cooperativa_id=dados.cooperativa_id))
     session.commit()
-    return _listar(session, coop)
+    return _listar(session, None)
 
 
 @router.patch("/{device_id}/vinculo")

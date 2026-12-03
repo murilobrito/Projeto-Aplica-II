@@ -374,7 +374,12 @@ export function apiTrocarSenha(senhaAtual: string, novaSenha: string): Promise<{
   })
 }
 
-export function apiCriarDispositivo(payload: { name: string; location: string }): Promise<Device[]> {
+// Só a equipe EcoTriall (admin) cadastra lixeiras; a resposta é a lista de todas.
+export function apiCriarDispositivo(payload: {
+  name: string
+  location: string
+  cooperativa_id: number
+}): Promise<DeviceAdmin[]> {
   return request('/dispositivos', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

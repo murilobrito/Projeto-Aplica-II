@@ -7,7 +7,6 @@ import {
   apiAtualizarUsuario,
   apiCategorias,
   apiCooperativa,
-  apiCriarDispositivo,
   apiCriarUsuario,
   apiDispositivos,
   apiUsuarios,
@@ -30,7 +29,6 @@ type GestaoState = {
   carga: Carga
   aviso: Aviso | null
   assignDevice: (deviceId: number, catadorId: string | null) => void
-  addDevice: (name: string, location: string) => Promise<void>
   addUser: (data: NewUser) => Promise<UsuarioCriado>
   setUserActive: (id: string, active: boolean) => void
   updateItem: (categoryId: string, itemId: string, patch: Partial<Pick<Item, 'price' | 'minConfidence' | 'active'>>) => void
@@ -103,17 +101,6 @@ export function GestaoProvider({ children }: { children: ReactNode }) {
       .catch(falhou)
   }
 
-  async function addDevice(name: string, location: string): Promise<void> {
-    try {
-      const lista = await apiCriarDispositivo({ name, location })
-      setDevices(lista)
-      salvo()
-    } catch (e) {
-      falhou()
-      throw e
-    }
-  }
-
   async function addUser(data: NewUser): Promise<UsuarioCriado> {
     try {
       const criado = await apiCriarUsuario({
@@ -178,7 +165,6 @@ export function GestaoProvider({ children }: { children: ReactNode }) {
         carga: { estado, erro, recarregar: () => setRodada((n) => n + 1) },
         aviso,
         assignDevice,
-        addDevice,
         addUser,
         setUserActive,
         updateItem,

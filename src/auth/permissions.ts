@@ -4,7 +4,6 @@ import type { Role } from './roles'
 // IMPORTANTE: isto só esconde botões. Quem realmente protege é o back, que precisa validar o perfil em cada requisição.
 const PERMISSIONS = {
   'categorias:editar': ['gerente'],
-  'dispositivos:gerenciar': ['gerente'], // adicionar, editar e desativar
   'dispositivos:vincular': ['gerente', 'coordenador'], // vincular catadores
   'usuarios:criar-gerente': ['gerente'],
   'usuarios:criar-coordenador': ['gerente'],
